@@ -1,5 +1,7 @@
 import { create } from 'zustand'
 import type { Dexie, DBCore, DBCoreMutateRequest } from 'dexie'
+import i18n from './i18n'
+import { toast } from './ui/Toast'
 
 /**
  * Debug overlay ("журнал дій"): enabled with ?debug=1 in the address (or via diagnostics).
@@ -53,6 +55,13 @@ function describe(el: Element | null): string {
   return `${btn.tagName.toLowerCase()}${cls ? '.' + cls : ''}${text ? ` "${text}"` : ''}`
 }
 
+let lastBusyWarning = 0
+function warnBusy(): void {
+  if (Date.now() - lastBusyWarning < 20_000) return
+  lastBusyWarning = Date.now()
+  toast(i18n.t('diag.dbBusy'), 'error')
+}
+
 export function initDebug(db: Dexie): void {
   let enabled = false
   try {
@@ -87,13 +96,19 @@ export function initDebug(db: Dexie): void {
           return {
             ...table,
             mutate: async (req: DBCoreMutateRequest) => {
-              if (!useDebug.getState().enabled) return table.mutate(req)
+              const debugOn = useDebug.getState().enabled
               const t0 = performance.now()
-              dlog(`db ${req.type} ${name}…`)
-              const slow = setTimeout(() => dlog(`db ${req.type} ${name} STILL WAITING 3s`), 3000)
+              if (debugOn) dlog(`db ${req.type} ${name}…`)
+              // A write that waits this long means another copy of the app (often a frozen
+              // background tab) holds the database. Tell the user how to fix it.
+              const slow = setTimeout(() => {
+                dlog(`db ${req.type} ${name} STILL WAITING 4s`)
+                warnBusy()
+              }, 4000)
               try {
                 const res = await table.mutate(req)
-                dlog(`db ${req.type} ${name} ok ${Math.round(performance.now() - t0)}ms`)
+                if (debugOn)
+                  dlog(`db ${req.type} ${name} ok ${Math.round(performance.now() - t0)}ms`)
                 return res
               } catch (err) {
                 dlog(

@@ -16,7 +16,7 @@ export const useToast = create<ToastState>((set, get) => ({
   show: (message, tone = 'ok') => {
     const id = get().id + 1
     set({ message, tone, id })
-    setTimeout(() => get().id === id && set({ message: null }), tone === 'error' ? 7000 : 2600)
+    setTimeout(() => get().id === id && set({ message: null }), tone === 'error' ? 9000 : 2600)
   },
 }))
 
@@ -38,12 +38,12 @@ export function ToastHost() {
             initial={{ y: -20, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: -20, opacity: 0 }}
-            className="glass-bar flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium"
+            className="glass-bar flex max-w-md items-center gap-2 rounded-3xl px-4 py-2.5 text-sm font-medium"
           >
             {tone === 'ok' ? (
               <CheckCircle2 size={18} className="text-income" aria-hidden />
             ) : (
-              <CircleAlert size={18} className="text-expense" aria-hidden />
+              <CircleAlert size={18} className="shrink-0 text-expense" aria-hidden />
             )}
             {message}
           </motion.div>

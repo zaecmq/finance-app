@@ -286,6 +286,8 @@ const en: Messages = {
     clear: 'Clear',
     reload: 'Reload',
     debug: 'On-screen action log',
+    dbBusy:
+      'The database is busy in another copy of the app. Close all its tabs in Chrome and swipe the app away from Recents, then open it again.',
     reloadHint:
       '“Reload” clears the app cache and restarts it. Your accounts and transactions stay.',
   },
