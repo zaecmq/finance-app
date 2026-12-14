@@ -16,10 +16,11 @@ export interface RatesSnapshot {
 export const NBU_URL = 'https://bank.gov.ua/NBUStatService/v1/statdirectory/exchangenew?json'
 export const MONO_URL = 'https://api.monobank.ua/bank/currency'
 
-/** USDT is pegged to the dollar; we value it as 1 USD. */
+/** USDT and USDC are pegged to the dollar; we value them as 1 USD. */
 function withDerived(rates: RatesToUAH): RatesToUAH {
   const out: RatesToUAH = { ...rates, UAH: 1 }
   if (out.USD && !out.USDT) out.USDT = out.USD
+  if (out.USD && !out.USDC) out.USDC = out.USD
   return out
 }
 

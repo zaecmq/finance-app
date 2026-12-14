@@ -1,0 +1,183 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useEffect, useMemo, useState } from 'react'
+import { create } from 'zustand'
+import { db } from '../../shared/db/db'
+import { decimalsOf } from '../../shared/lib/money'
+import { rateOf, type RatesToUAH } from '../../shared/lib/rates'
+import { computeHolding, type HoldingState } from './calc'
+import type { Holding } from './types'
+
+const EMPTY: Holding[] = []
+
+export function useHoldings(): Holding[] {
+  return (
+    useLiveQuery(async () =>
+      (await db.holdings.orderBy('order').toArray()).filter((h) => !h.deletedAt),
+    ) ?? EMPTY
+  )
+}
+
+/** Re-renders every `ms` milliseconds — drives the ticking counters. */
+export function useNow(ms = 1000): number {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), ms)
+    return () => clearInterval(id)
+  }, [ms])
+  return now
+}
+
+/** Float conversion (no rounding) so live counters stay smooth. */
+export function valueIn(
+  minor: number,
+  from: string,
+  to: string,
+  rates: RatesToUAH | undefined,
+): number | null {
+  if (from === to) return minor
+  const a = rateOf(from, rates)
+  const b = rateOf(to, rates)
+  if (!a || !b) return null
+  return ((minor / 10 ** decimalsOf(from)) * a * 10 ** decimalsOf(to)) / b
+}
+
+// ---------------- crypto prices (CoinGecko, no key) ----------------
+
+const PRICE_KEY = 'crypto:prices'
+const PRICE_MAX_AGE = 60_000
+const PRICE_URL = 'https://api.coingecko.com/api/v3/simple/price'
+
+interface PriceCache {
+  prices: Record<string, number>
+}
+
+const usePriceStatus = create<{ loading: boolean; error: string | null; last: number }>(() => ({
+  loading: false,
+  error: null,
+  last: 0,
+}))
+
+export async function refreshPrices(ids: string[]): Promise<void> {
+  const st = usePriceStatus.getState()
+  if (!ids.length || st.loading || Date.now() - st.last < 15_000) return
+  usePriceStatus.setState({ loading: true, error: null, last: Date.now() })
+  try {
+    const url = `${PRICE_URL}?ids=${encodeURIComponent(ids.join(','))}&vs_currencies=usd`
+    const res = await fetch(url, { cache: 'no-store' })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const json = (await res.json()) as Record<string, { usd?: number }>
+    const old = ((await db.ratesCache.get(PRICE_KEY))?.data as PriceCache | undefined)?.prices ?? {}
+    const prices: Record<string, number> = { ...old }
+    for (const [id, v] of Object.entries(json)) if (typeof v?.usd === 'number') prices[id] = v.usd
+    await db.ratesCache.put({ key: PRICE_KEY, data: { prices }, fetchedAt: Date.now() })
+    usePriceStatus.setState({ loading: false })
+  } catch (e) {
+    usePriceStatus.setState({ loading: false, error: e instanceof Error ? e.message : String(e) })
+  }
+}
+
+/** Live USD prices for the given CoinGecko ids, refreshed every minute while visible. */
+export function useCryptoPrices(ids: string[]) {
+  const row = useLiveQuery(() => db.ratesCache.get(PRICE_KEY))
+  const status = usePriceStatus()
+  const key = [...new Set(ids)].sort().join(',')
+
+  useEffect(() => {
+    if (!key) return
+    const list = key.split(',')
+    const tick = () => {
+      if (document.visibilityState !== 'visible' || !navigator.onLine) return
+      void db.ratesCache.get(PRICE_KEY).then((r) => {
+        const have = (r?.data as PriceCache | undefined)?.prices ?? {}
+        const stale = !r || Date.now() - r.fetchedAt > PRICE_MAX_AGE
+        if (stale || list.some((id) => have[id] === undefined)) void refreshPrices(list)
+      })
+    }
+    tick()
+    const id = setInterval(tick, 30_000)
+    document.addEventListener('visibilitychange', tick)
+    return () => {
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', tick)
+    }
+  }, [key])
+
+  return {
+    prices: (row?.data as PriceCache | undefined)?.prices,
+    fetchedAt: row?.fetchedAt,
+    loading: status.loading,
+    error: status.error,
+  }
+}
+
+export interface CoinHit {
+  id: string
+  name: string
+  symbol: string
+  thumb: string
+}
+
+export async function searchCoins(query: string): Promise<CoinHit[]> {
+  const res = await fetch(
+    `https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(query)}`,
+  )
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  const json = (await res.json()) as { coins?: CoinHit[] }
+  return (json.coins ?? []).slice(0, 8)
+}
+
+// ---------------- states ----------------
+
+export interface HoldingWithState {
+  holding: Holding
+  state: HoldingState
+}
+
+export function useHoldingStates(now: number): {
+  items: HoldingWithState[]
+  pricesError: string | null
+  pricesAt?: number
+} {
+  const holdings = useHoldings()
+  const ids = holdings
+    .filter((h) => h.kind === 'crypto')
+    .map((h) => (h.kind === 'crypto' ? h.coinId : ''))
+  const { prices, error, fetchedAt } = useCryptoPrices(ids)
+  const items = useMemo(
+    () => holdings.map((holding) => ({ holding, state: computeHolding(holding, now, prices) })),
+    [holdings, now, prices],
+  )
+  return { items, pricesError: error, pricesAt: fetchedAt }
+}
+
+export interface SavingsTotals {
+  value: number
+  accrued: number
+  perSecond: number
+  earned: number
+  missing: string[]
+}
+
+/** Totals in one currency (floats). Archived holdings are not counted. */
+export function savingsTotals(
+  items: HoldingWithState[],
+  currency: string,
+  rates: RatesToUAH | undefined,
+): SavingsTotals {
+  const t: SavingsTotals = { value: 0, accrued: 0, perSecond: 0, earned: 0, missing: [] }
+  for (const { holding, state } of items) {
+    if (holding.archived) continue
+    const k = (v: number) => valueIn(v, holding.currency, currency, rates)
+    const v = k(state.value)
+    if (v === null) {
+      t.missing.push(holding.currency)
+      continue
+    }
+    t.value += v
+    t.accrued += k(state.accrued) ?? 0
+    t.perSecond += k(state.perSecond) ?? 0
+    t.earned += k(state.earned) ?? 0
+  }
+  t.missing = [...new Set(t.missing)]
+  return t
+}

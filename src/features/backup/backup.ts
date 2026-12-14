@@ -1,6 +1,7 @@
 import { format } from 'date-fns'
 import type { FinanceDB } from '../../shared/db/db'
 import type { Account, Category, Tag, Transaction } from '../../shared/db/types'
+import type { Holding, NetWorthSnapshot } from '../savings/types'
 import { toMajor } from '../../shared/lib/money'
 
 export const BACKUP_APP = 'finance-app'
@@ -15,17 +16,23 @@ export interface Backup {
     categories: Category[]
     tags: Tag[]
     settings: { key: string; value: unknown; updatedAt: number }[]
+    /** since schema v2 */
+    holdings?: Holding[]
+    snapshots?: NetWorthSnapshot[]
   }
 }
 
 export async function exportData(db: FinanceDB): Promise<Backup> {
-  const [accounts, transactions, categories, tags, settings] = await Promise.all([
-    db.accounts.toArray(),
-    db.transactions.toArray(),
-    db.categories.toArray(),
-    db.tags.toArray(),
-    db.settings.toArray(),
-  ])
+  const [accounts, transactions, categories, tags, settings, holdings, snapshots] =
+    await Promise.all([
+      db.accounts.toArray(),
+      db.transactions.toArray(),
+      db.categories.toArray(),
+      db.tags.toArray(),
+      db.settings.toArray(),
+      db.holdings.toArray(),
+      db.snapshots.toArray(),
+    ])
   return {
     app: BACKUP_APP,
     schemaVersion: db.verno,
@@ -37,6 +44,8 @@ export async function exportData(db: FinanceDB): Promise<Backup> {
       categories,
       tags,
       settings,
+      holdings,
+      snapshots,
     },
   }
 }
@@ -60,6 +69,7 @@ export function validateBackup(obj: unknown, currentSchema: number): Backup {
 
 export const backupSummary = (b: Backup) => ({
   accounts: b.data.accounts.filter((a) => !a.deletedAt).length,
+  holdings: (b.data.holdings ?? []).filter((h) => !h.deletedAt).length,
   transactions: b.data.transactions.filter((t) => !t.deletedAt).length,
   categories: b.data.categories.filter((c) => !c.deletedAt).length,
   exportedAt: b.exportedAt,
@@ -67,9 +77,19 @@ export const backupSummary = (b: Backup) => ({
 
 /** Replaces everything in the database with the backup contents (one atomic step). */
 export async function importData(db: FinanceDB, b: Backup): Promise<void> {
-  const tables = [db.accounts, db.transactions, db.categories, db.tags, db.settings]
+  const tables = [
+    db.accounts,
+    db.transactions,
+    db.categories,
+    db.tags,
+    db.settings,
+    db.holdings,
+    db.snapshots,
+  ]
   await db.transaction('rw', tables, async () => {
     await Promise.all(tables.map((t) => t.clear()))
+    await db.holdings.bulkPut(b.data.holdings ?? [])
+    await db.snapshots.bulkPut(b.data.snapshots ?? [])
     await db.accounts.bulkPut(b.data.accounts)
     await db.transactions.bulkPut(b.data.transactions)
     await db.categories.bulkPut(b.data.categories)
@@ -80,7 +100,15 @@ export async function importData(db: FinanceDB, b: Backup): Promise<void> {
 
 /** Deletes all user data (categories get re-created on next start). */
 export async function clearAll(db: FinanceDB): Promise<void> {
-  const tables = [db.accounts, db.transactions, db.categories, db.tags, db.settings]
+  const tables = [
+    db.accounts,
+    db.transactions,
+    db.categories,
+    db.tags,
+    db.settings,
+    db.holdings,
+    db.snapshots,
+  ]
   await db.transaction('rw', tables, async () => {
     await Promise.all(tables.map((t) => t.clear()))
   })

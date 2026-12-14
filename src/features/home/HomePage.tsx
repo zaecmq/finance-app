@@ -8,7 +8,6 @@ import {
   EyeOff,
   FlaskConical,
   Plus,
-  Sparkles,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -28,7 +27,7 @@ import { DISPLAY_CURRENCIES, formatMoney, type CurrencyCode } from '../../shared
 import { usePrefs } from '../../shared/prefs/store'
 import { IconBadge, PrimaryButton } from '../../shared/ui/Field'
 import { GlassCard, SectionTitle } from '../../shared/ui/GlassCard'
-import { Badge, Page } from '../../shared/ui/Page'
+import { Page } from '../../shared/ui/Page'
 import { RoundAction } from '../../shared/ui/RoundAction'
 import { Segmented } from '../../shared/ui/Segmented'
 import { toast } from '../../shared/ui/Toast'
@@ -36,6 +35,7 @@ import { totalIn } from '../accounts/balances'
 import { IncludeInTotalSheet } from '../accounts/IncludeInTotalSheet'
 import { fillDemoData } from '../backup/demo'
 import { InsightsCarousel } from '../insights/InsightsCarousel'
+import { SavingsHomeCard } from '../savings/SavingsHomeCard'
 import { useRates } from '../rates/useRates'
 import { TransactionRow } from '../transactions/TransactionList'
 
@@ -214,40 +214,7 @@ export function HomePage() {
           </section>
         )}
 
-        {/* Live savings (Phase 3) */}
-        <section>
-          <SectionTitle
-            action={
-              <span className="flex items-center gap-1.5 text-xs font-medium text-income">
-                <span className="relative flex size-2">
-                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-income opacity-60 motion-reduce:hidden" />
-                  <span className="relative inline-flex size-2 rounded-full bg-income" />
-                </span>
-                {t('home.live')}
-              </span>
-            }
-          >
-            {t('home.savingsLive')}
-          </SectionTitle>
-          <GlassCard strong className="relative overflow-hidden">
-            <div className="pointer-events-none absolute -top-16 -right-10 size-44 rounded-full bg-accent/25 blur-3xl" />
-            <div className="relative flex items-start justify-between gap-4">
-              <div>
-                <p className="tabular text-3xl font-bold tracking-tight">{money(0)}</p>
-                <p className="mt-1 text-sm text-muted">
-                  {t('home.nextPayout')}: <span className="text-text">—</span>
-                </p>
-              </div>
-              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-accent/20 text-lavender">
-                <Sparkles size={20} aria-hidden />
-              </span>
-            </div>
-            <p className="relative mt-4 text-sm text-muted">{t('home.noPayouts')}</p>
-            <div className="relative mt-3">
-              <Badge>{t('common.comingIn', { phase: 3 })}</Badge>
-            </div>
-          </GlassCard>
-        </section>
+        <SavingsHomeCard />
 
         {/* Recent transactions */}
         <section>

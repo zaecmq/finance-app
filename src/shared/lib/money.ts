@@ -9,6 +9,7 @@ export const CURRENCIES = {
   USD: { decimals: 2, iso: true },
   EUR: { decimals: 2, iso: true },
   USDT: { decimals: 2, iso: false },
+  USDC: { decimals: 2, iso: false },
 } as const
 
 export type CurrencyCode = keyof typeof CURRENCIES

@@ -8,7 +8,7 @@ describe('parseNbu', () => {
       { cc: 'EUR', rate: 43.25 },
       { cc: 'XXX', rate: 0 },
     ])
-    expect(r).toEqual({ USD: 41.5, EUR: 43.25, UAH: 1, USDT: 41.5 })
+    expect(r).toEqual({ USD: 41.5, EUR: 43.25, UAH: 1, USDT: 41.5, USDC: 41.5 })
   })
 })
 

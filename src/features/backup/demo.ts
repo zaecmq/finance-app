@@ -1,6 +1,7 @@
-import { addDays, startOfDay } from 'date-fns'
+import { addDays, addMonths, startOfDay } from 'date-fns'
 import type { FinanceDB } from '../../shared/db/db'
 import type { Account, Tag, Transaction } from '../../shared/db/types'
+import type { Holding } from '../savings/types'
 import { newId } from '../../shared/lib/id'
 
 /** Small deterministic random generator so demo data looks the same every time. */
@@ -241,10 +242,95 @@ export async function fillDemoData(db: FinanceDB, now = new Date()): Promise<voi
       })
   }
 
+  // savings & investments (Phase 3)
+  const h = (p: Partial<Holding>) =>
+    ({ id: newId(), note: '', archived: false, order: Date.now(), ...p }) as Holding
+  const holdings: Holding[] = [
+    h({
+      kind: 'deposit',
+      name: 'Депозит 16%',
+      platform: 'monobank',
+      currency: 'UAH',
+      principal: 2_000_000,
+      rate: 16,
+      startDate: addMonths(today, -2).getTime(),
+      termMonths: 6,
+      capitalization: false,
+      payout: 'monthly',
+      taxRate: 0.23,
+    }),
+    h({
+      kind: 'bond',
+      name: 'Військові облігації',
+      platform: 'Дія',
+      currency: 'UAH',
+      isin: 'UA4000231234',
+      quantity: 10,
+      nominal: 100_000,
+      price: 98_500,
+      purchaseDate: addDays(today, -40).getTime(),
+      couponRate: 16.5,
+      couponsPerYear: 2,
+      maturityDate: addMonths(today, 14).getTime(),
+      couponDates: [],
+      taxRate: 0,
+    }),
+    h({
+      kind: 'bond',
+      name: 'Валютні ОВДП',
+      platform: 'ICU',
+      currency: 'USD',
+      isin: 'UA4000229876',
+      quantity: 3,
+      nominal: 100_000,
+      price: 100_200,
+      purchaseDate: addDays(today, -75).getTime(),
+      couponRate: 4.2,
+      couponsPerYear: 2,
+      maturityDate: addMonths(today, 9).getTime(),
+      couponDates: [],
+      taxRate: 0,
+    }),
+    h({
+      kind: 'earn',
+      name: 'USDT Earn',
+      platform: 'Binance',
+      currency: 'USDT',
+      amount: 50_000,
+      apr: 4,
+      startDate: addDays(today, -30).getTime(),
+      endDate: null,
+      accrual: 'daily',
+      compounding: true,
+      taxRate: 0,
+    }),
+    h({
+      kind: 'crypto',
+      name: 'Bitcoin',
+      platform: 'Binance',
+      currency: 'USD',
+      coinId: 'bitcoin',
+      symbol: 'btc',
+      quantity: '0.005',
+      avgPrice: 65000,
+    }),
+    h({
+      kind: 'crypto',
+      name: 'Ethereum',
+      platform: 'Binance',
+      currency: 'USD',
+      coinId: 'ethereum',
+      symbol: 'eth',
+      quantity: '0.1',
+      avgPrice: 3000,
+    }),
+  ]
+
   const now0 = Date.now()
-  await db.transaction('rw', db.accounts, db.transactions, db.tags, async () => {
+  await db.transaction('rw', [db.accounts, db.transactions, db.tags, db.holdings], async () => {
     await db.accounts.bulkAdd([card, cash, usd, jar])
     await db.tags.bulkAdd([tagTrip, tagHome])
     await db.transactions.bulkAdd(txs.filter((t) => t.date <= now0))
+    await db.holdings.bulkAdd(holdings)
   })
 }

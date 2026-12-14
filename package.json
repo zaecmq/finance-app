@@ -1,7 +1,7 @@
 {
   "name": "finance-app",
   "private": true,
-  "version": "0.2.1",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -20,6 +20,7 @@
     "i18next": "^27.2.12",
     "lucide-react": "^1.91.0",
     "motion": "^15.0.2",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-i18next": "^18.0.3",

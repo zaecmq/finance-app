@@ -1,0 +1,95 @@
+import type { BaseEntity } from '../../shared/db/types'
+
+export type HoldingKind = 'deposit' | 'bond' | 'earn' | 'crypto'
+
+interface HoldingBase extends BaseEntity {
+  kind: HoldingKind
+  name: string
+  /** bank / app / exchange, free text (monobank, Дія, ICU, Binance…) */
+  platform: string
+  currency: string
+  note: string
+  order: number
+  archived: boolean
+}
+
+/** Bank deposit or a savings account in any currency. */
+export interface DepositHolding extends HoldingBase {
+  kind: 'deposit'
+  /** minor units */
+  principal: number
+  /** % per year, e.g. 16 */
+  rate: number
+  /** ms */
+  startDate: number
+  termMonths: number
+  /** interest is added to the deposit amount */
+  capitalization: boolean
+  payout: 'monthly' | 'end'
+  /** 0.23 = 23 % */
+  taxRate: number
+}
+
+/** Government bonds (ОВДП / military bonds) in UAH, USD or EUR. */
+export interface BondHolding extends HoldingBase {
+  kind: 'bond'
+  /** ISIN or series, optional */
+  isin: string
+  quantity: number
+  /** per bond, minor units (usually 1000 UAH / 1000 USD) */
+  nominal: number
+  /** price paid per bond, minor units */
+  price: number
+  purchaseDate: number
+  /** coupon % per year */
+  couponRate: number
+  couponsPerYear: number
+  maturityDate: number
+  /** explicit coupon dates (ms). Empty → generated backwards from maturity. */
+  couponDates: number[]
+  taxRate: number
+}
+
+/** Crypto "Earn" / savings product: stablecoin or coin earning a % per year. */
+export interface EarnHolding extends HoldingBase {
+  kind: 'earn'
+  /** minor units of `currency` (USDT, USDC, USD…) */
+  amount: number
+  /** % per year */
+  apr: number
+  startDate: number
+  /** null = flexible, no end */
+  endDate: number | null
+  accrual: 'daily' | 'weekly' | 'monthly'
+  /** interest is added to the amount (auto-compound) */
+  compounding: boolean
+  taxRate: number
+}
+
+/** A coin in the crypto portfolio, priced live. */
+export interface CryptoHolding extends HoldingBase {
+  kind: 'crypto'
+  /** CoinGecko coin id, e.g. "bitcoin" */
+  coinId: string
+  symbol: string
+  /** decimal string to keep precision, e.g. "0.01534" */
+  quantity: string
+  /** average buy price in USD per coin */
+  avgPrice: number
+}
+
+export type Holding = DepositHolding | BondHolding | EarnHolding | CryptoHolding
+
+export interface NetWorthSnapshot {
+  /** yyyy-MM-dd */
+  date: string
+  /** UAH minor units */
+  netWorth: number
+  accounts: number
+  savings: number
+  updatedAt: number
+}
+
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
+/** A holding before it is saved (metadata is filled in by the database hooks). */
+export type HoldingDraft = DistributiveOmit<Holding, 'id' | 'createdAt' | 'updatedAt'>

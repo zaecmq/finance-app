@@ -9,13 +9,14 @@ import type {
   Tag,
   Transaction,
 } from './types'
+import type { Holding, NetWorthSnapshot } from '../../features/savings/types'
 
 /**
  * Local database (IndexedDB via Dexie).
  *
  * MIGRATIONS: never edit an existing `version(n)` block after it has shipped.
  * To change the schema add `this.version(n + 1).stores({...}).upgrade(tx => ...)`.
- * Later phases add: recurring, goals, debts, splits, holdings, trades, wishlist, reminders.
+ * v2 adds holdings + snapshots. Later: recurring, goals, debts, loans, splits, trades, wishlist, reminders.
  */
 export class FinanceDB extends Dexie {
   accounts!: EntityTable<Account, 'id'>
@@ -24,6 +25,8 @@ export class FinanceDB extends Dexie {
   tags!: EntityTable<Tag, 'id'>
   settings!: Table<SettingRow, string>
   ratesCache!: Table<RateCacheRow, string>
+  holdings!: EntityTable<Holding, 'id'>
+  snapshots!: Table<NetWorthSnapshot, string>
 
   constructor(name = 'finance-app') {
     super(name)
@@ -38,8 +41,20 @@ export class FinanceDB extends Dexie {
       ratesCache: 'key, fetchedAt',
     })
 
+    // v2 (Phase 3): savings & investments, daily net-worth snapshots
+    this.version(2).stores({
+      holdings: 'id, kind, order, updatedAt, deletedAt',
+      snapshots: 'date',
+    })
+
     // Keep sync metadata correct automatically on every write.
-    for (const table of [this.accounts, this.transactions, this.categories, this.tags]) {
+    for (const table of [
+      this.accounts,
+      this.transactions,
+      this.categories,
+      this.tags,
+      this.holdings,
+    ] as Table<BaseEntity, string>[]) {
       table.hook('creating', (_pk, obj: BaseEntity) => {
         const now = Date.now()
         obj.id ??= newId()

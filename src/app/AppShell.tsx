@@ -4,6 +4,9 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { haptic } from '../shared/lib/haptic'
 import { AccountForm } from '../features/accounts/AccountForm'
+import { HoldingDetails } from '../features/savings/HoldingDetails'
+import { HoldingForm } from '../features/savings/HoldingForm'
+import { useNetWorthSnapshot } from '../features/savings/useNetWorthSnapshot'
 import { TransactionSheet } from '../features/transactions/TransactionSheet'
 import { DebugOverlay } from '../shared/ui/DebugOverlay'
 import { ToastHost } from '../shared/ui/Toast'
@@ -18,6 +21,7 @@ export function AppShell() {
   const { t } = useTranslation()
   const showAdd = useTxSheet((s) => s.show)
   const { pathname } = useLocation()
+  useNetWorthSnapshot()
   const showFab = !['/more', '/accounts', '/categories'].includes(pathname)
 
   return (
@@ -126,6 +130,8 @@ export function AppShell() {
 
       <TransactionSheet />
       <AccountForm />
+      <HoldingDetails />
+      <HoldingForm />
       <ToastHost />
       <DebugOverlay />
     </div>
