@@ -276,6 +276,18 @@ const en: Messages = {
     clearConfirm: 'Yes, erase everything',
     cleared: 'Everything cleared',
   },
+  diag: {
+    title: 'About & diagnostics',
+    build: 'Build',
+    none: 'No errors so far 👍',
+    copy: 'Copy',
+    copied: 'Copied — paste it in the chat',
+    copyFailed: 'Could not copy — take a screenshot',
+    clear: 'Clear',
+    reload: 'Reload',
+    reloadHint:
+      '“Reload” clears the app cache and restarts it. Your accounts and transactions stay.',
+  },
   savings: {
     title: 'Savings',
     empty: 'Deposits, government bonds, USD savings and crypto — live prices and payout dates.',

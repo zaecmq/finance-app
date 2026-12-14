@@ -2,7 +2,6 @@ import {
   CalendarClock,
   CheckCircle2,
   Download,
-  Info,
   Languages,
   Minus,
   Palette,
@@ -19,7 +18,7 @@ import { RatesSection } from '../rates/RatesSection'
 import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { APP_PHASE, APP_VERSION } from '../../shared/config'
+import { DiagnosticsSection } from './DiagnosticsSection'
 import { usePrefs, type Language, type ThemeMode } from '../../shared/prefs/store'
 import { isStandalone, useInstallPrompt } from '../../shared/pwa/install'
 import { usePersistState } from '../../shared/pwa/storage'
@@ -209,16 +208,7 @@ export function MorePage() {
           </GlassCard>
         </section>
 
-        <section className="lg:col-span-2">
-          <SectionTitle>{t('more.about')}</SectionTitle>
-          <GlassCard>
-            <Row
-              icon={Info}
-              title={t('app.name')}
-              hint={t('more.version', { version: APP_VERSION, phase: APP_PHASE })}
-            />
-          </GlassCard>
-        </section>
+        <DiagnosticsSection />
       </div>
     </Page>
   )

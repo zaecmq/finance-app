@@ -16,7 +16,7 @@ export const useToast = create<ToastState>((set, get) => ({
   show: (message, tone = 'ok') => {
     const id = get().id + 1
     set({ message, tone, id })
-    setTimeout(() => get().id === id && set({ message: null }), 2600)
+    setTimeout(() => get().id === id && set({ message: null }), tone === 'error' ? 7000 : 2600)
   },
 }))
 

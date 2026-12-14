@@ -6,8 +6,12 @@ import { VitePWA } from 'vite-plugin-pwa'
 // On GitHub Pages the app lives under /<repo-name>/; the deploy workflow sets BASE_PATH.
 const base = process.env.BASE_PATH ?? '/'
 
+// Shown in More → Diagnostics so we can tell which version a device runs.
+const build = new Date().toISOString().slice(0, 16).replace('T', ' ')
+
 export default defineConfig({
   base,
+  define: { __APP_BUILD__: JSON.stringify(build) },
   plugins: [
     react(),
     tailwindcss(),
