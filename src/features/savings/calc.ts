@@ -54,6 +54,10 @@ export interface HoldingState {
   pnl?: number
   pnlPct?: number
   priceMissing?: boolean
+  /** crypto: % price change over 24 h */
+  change24h?: number
+  /** crypto: coins held */
+  qty?: number
 }
 
 interface AccrualInput {
@@ -344,6 +348,7 @@ export function computeBond(h: BondHolding, now: number): HoldingState {
 export function computeCrypto(
   h: CryptoHolding,
   prices: Record<string, number> | undefined,
+  changes?: Record<string, number>,
 ): HoldingState {
   const qty = Number(h.quantity) || 0
   const price = prices?.[h.coinId]
@@ -364,6 +369,8 @@ export function computeCrypto(
     pnl: price !== undefined ? pnl : undefined,
     pnlPct: price !== undefined && invested > 0 ? pnl / invested : undefined,
     priceMissing: price === undefined,
+    change24h: changes?.[h.coinId],
+    qty,
   }
 }
 
@@ -371,6 +378,7 @@ export function computeHolding(
   h: Holding,
   now: number,
   prices?: Record<string, number>,
+  changes?: Record<string, number>,
 ): HoldingState {
   switch (h.kind) {
     case 'deposit':
@@ -380,7 +388,7 @@ export function computeHolding(
     case 'earn':
       return computeEarn(h, now)
     case 'crypto':
-      return computeCrypto(h, prices)
+      return computeCrypto(h, prices, changes)
   }
 }
 

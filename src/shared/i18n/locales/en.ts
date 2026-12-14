@@ -342,6 +342,7 @@ const en: Messages = {
       tax: 'tax {{tax}}%',
       schedule: 'Payout schedule',
       past: '{{count}} already paid',
+      day: 'in 24 h',
       avg: 'average {{value}}',
       lots: 'purchases: {{count}}',
       edit: 'Edit',

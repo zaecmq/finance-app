@@ -87,6 +87,14 @@ export function HoldingDetails() {
               <>
                 <Stat label={t('savings.d.price')}>
                   {s.price !== undefined ? formatFloat(s.price * 100, 'USD', lang, 2) : '—'}
+                  {s.change24h !== undefined && (
+                    <span
+                      className={`block text-xs font-normal ${s.change24h >= 0 ? 'text-income' : 'text-expense'}`}
+                    >
+                      {s.change24h >= 0 ? '+' : ''}
+                      {s.change24h.toFixed(2)}% {t('savings.d.day')}
+                    </span>
+                  )}
                 </Stat>
                 <Stat label={t('savings.d.quantity')}>
                   {h.quantity} {h.symbol.toUpperCase()}

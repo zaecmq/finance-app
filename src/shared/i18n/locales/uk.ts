@@ -340,6 +340,7 @@ const uk = {
       tax: 'податок {{tax}}%',
       schedule: 'Графік виплат',
       past: '{{count}} вже було',
+      day: 'за добу',
       avg: 'середня {{value}}',
       lots: 'покупок: {{count}}',
       edit: 'Змінити',

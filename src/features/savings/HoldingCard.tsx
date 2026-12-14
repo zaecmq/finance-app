@@ -2,10 +2,11 @@ import { differenceInCalendarDays, differenceInCalendarMonths } from 'date-fns'
 import { Bitcoin, Coins, Landmark, ScrollText, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { intlLocale } from '../../shared/lib/money'
+import { useRates } from '../rates/useRates'
+import { valueIn, type HoldingWithState } from './hooks'
 import { usePrefs } from '../../shared/prefs/store'
 import { IconBadge } from '../../shared/ui/Field'
 import { formatFloat, Ticker } from '../../shared/ui/Ticker'
-import type { HoldingWithState } from './hooks'
 import { useHoldingSheets } from './store'
 import type { HoldingKind } from './types'
 
@@ -36,7 +37,70 @@ export function CoinBadge({ symbol, size = 44 }: { symbol: string; size?: number
   )
 }
 
+/** Tonkeeper-style row: name + coin price (24 h change) on the left, coins held + their worth on the right. */
+function CryptoRow({ item }: { item: HoldingWithState }) {
+  const { t, i18n } = useTranslation()
+  const lang = i18n.language
+  const { hideAmounts: hide, displayCurrency } = usePrefs()
+  const open = useHoldingSheets((s) => s.details)
+  const { rates } = useRates()
+  const { holding: h, state: s } = item
+  if (h.kind !== 'crypto') return null
+
+  // show money in the currency chosen at the top (falls back to $ until rates load)
+  const conv = (usdCents: number) => {
+    const v = valueIn(usdCents, 'USD', displayCurrency, rates)
+    return v === null
+      ? formatFloat(usdCents, 'USD', lang, 2)
+      : formatFloat(v, displayCurrency, lang, 2)
+  }
+  const qty = (s.qty ?? Number(h.quantity)).toLocaleString(intlLocale(lang), {
+    maximumFractionDigits: 8,
+  })
+  const change = s.change24h
+
+  return (
+    <button
+      type="button"
+      onClick={() => open(h.id)}
+      className={`glass flex w-full items-center gap-3 rounded-3xl p-3.5 text-left ${h.archived ? 'opacity-60' : ''}`}
+    >
+      <CoinBadge symbol={h.symbol} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-semibold">{h.name}</span>
+        <span className="tabular block truncate text-sm text-muted">
+          {s.priceMissing ? (
+            t('savings.noPrice')
+          ) : (
+            <>
+              {conv((s.price ?? 0) * 100)}
+              {change !== undefined && (
+                <span className={change >= 0 ? 'text-income' : 'text-expense'}>
+                  {' '}
+                  {change >= 0 ? '+' : ''}
+                  {change.toLocaleString(intlLocale(lang), { maximumFractionDigits: 2 })}%
+                </span>
+              )}
+            </>
+          )}
+        </span>
+      </span>
+      <span className="shrink-0 text-right">
+        <span className="tabular block font-semibold">
+          {hide ? '••••' : `${qty} ${h.symbol.toUpperCase()}`}
+        </span>
+        <span className="tabular block text-sm text-muted">{hide ? '••••' : conv(s.value)}</span>
+      </span>
+    </button>
+  )
+}
+
 export function HoldingCard({ item, now }: { item: HoldingWithState; now: number }) {
+  if (item.holding.kind === 'crypto') return <CryptoRow item={item} />
+  return <PlainCard item={item} now={now} />
+}
+
+function PlainCard({ item, now }: { item: HoldingWithState; now: number }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const hide = usePrefs((s) => s.hideAmounts)
@@ -46,11 +110,7 @@ export function HoldingCard({ item, now }: { item: HoldingWithState; now: number
   const cur = h.kind === 'crypto' ? 'USD' : h.currency
 
   let sub: string
-  if (h.kind === 'crypto') {
-    sub = s.priceMissing
-      ? t('savings.noPrice')
-      : `${h.quantity} ${h.symbol.toUpperCase()} · ${formatFloat((s.price ?? 0) * 100, 'USD', lang, 2)}`
-  } else if (s.matured) {
+  if (s.matured) {
     sub = t('savings.matured')
   } else if (s.next) {
     sub = `${t(`savings.event.${s.next.kind}`)} ${hide ? '' : formatFloat(s.next.amount, cur, lang, 2, s.next.kind !== 'principal' && s.next.kind !== 'redemption')} · ${relativeDay(s.next.date, lang)}`
@@ -62,11 +122,7 @@ export function HoldingCard({ item, now }: { item: HoldingWithState; now: number
       onClick={() => open(h.id)}
       className={`glass flex w-full items-center gap-3 rounded-3xl p-3.5 text-left ${h.archived ? 'opacity-60' : ''}`}
     >
-      {h.kind === 'crypto' ? (
-        <CoinBadge symbol={h.symbol} />
-      ) : (
-        <IconBadge icon={meta.icon} color={meta.color} size={44} />
-      )}
+      <IconBadge icon={meta.icon} color={meta.color} size={44} />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-semibold">{h.name}</span>
         <span className="block truncate text-sm text-muted">{sub}</span>
@@ -81,13 +137,7 @@ export function HoldingCard({ item, now }: { item: HoldingWithState; now: number
           hidden={hide}
           className="block font-semibold"
         />
-        {h.kind === 'crypto' && s.pnl !== undefined ? (
-          <span className={`tabular block text-xs ${s.pnl >= 0 ? 'text-income' : 'text-expense'}`}>
-            {hide
-              ? '••'
-              : `${formatFloat(s.pnl, 'USD', lang, 2, true)} (${s.pnlPct !== undefined ? `${s.pnlPct >= 0 ? '+' : ''}${(s.pnlPct * 100).toFixed(1)}%` : '—'})`}
-          </span>
-        ) : s.perSecond > 0 ? (
+        {s.perSecond > 0 ? (
           <Ticker
             base={s.accrued}
             perSecond={s.perSecond}

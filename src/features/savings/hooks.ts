@@ -49,6 +49,8 @@ const PRICE_URL = 'https://api.coingecko.com/api/v3/simple/price'
 
 interface PriceCache {
   prices: Record<string, number>
+  /** % change over the last 24 h */
+  changes?: Record<string, number>
 }
 
 const usePriceStatus = create<{ loading: boolean; error: string | null; last: number }>(() => ({
@@ -62,14 +64,18 @@ export async function refreshPrices(ids: string[]): Promise<void> {
   if (!ids.length || st.loading || Date.now() - st.last < 15_000) return
   usePriceStatus.setState({ loading: true, error: null, last: Date.now() })
   try {
-    const url = `${PRICE_URL}?ids=${encodeURIComponent(ids.join(','))}&vs_currencies=usd`
+    const url = `${PRICE_URL}?ids=${encodeURIComponent(ids.join(','))}&vs_currencies=usd&include_24hr_change=true`
     const res = await fetch(url, { cache: 'no-store' })
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    const json = (await res.json()) as Record<string, { usd?: number }>
-    const old = ((await db.ratesCache.get(PRICE_KEY))?.data as PriceCache | undefined)?.prices ?? {}
-    const prices: Record<string, number> = { ...old }
-    for (const [id, v] of Object.entries(json)) if (typeof v?.usd === 'number') prices[id] = v.usd
-    await db.ratesCache.put({ key: PRICE_KEY, data: { prices }, fetchedAt: Date.now() })
+    const json = (await res.json()) as Record<string, { usd?: number; usd_24h_change?: number }>
+    const old = (await db.ratesCache.get(PRICE_KEY))?.data as PriceCache | undefined
+    const prices: Record<string, number> = { ...(old?.prices ?? {}) }
+    const changes: Record<string, number> = { ...(old?.changes ?? {}) }
+    for (const [id, v] of Object.entries(json)) {
+      if (typeof v?.usd === 'number') prices[id] = v.usd
+      if (typeof v?.usd_24h_change === 'number') changes[id] = v.usd_24h_change
+    }
+    await db.ratesCache.put({ key: PRICE_KEY, data: { prices, changes }, fetchedAt: Date.now() })
     usePriceStatus.setState({ loading: false })
   } catch (e) {
     usePriceStatus.setState({ loading: false, error: e instanceof Error ? e.message : String(e) })
@@ -104,6 +110,7 @@ export function useCryptoPrices(ids: string[]) {
 
   return {
     prices: (row?.data as PriceCache | undefined)?.prices,
+    changes: (row?.data as PriceCache | undefined)?.changes,
     fetchedAt: row?.fetchedAt,
     loading: status.loading,
     error: status.error,
@@ -142,10 +149,14 @@ export function useHoldingStates(now: number): {
   const ids = holdings
     .filter((h) => h.kind === 'crypto')
     .map((h) => (h.kind === 'crypto' ? h.coinId : ''))
-  const { prices, error, fetchedAt } = useCryptoPrices(ids)
+  const { prices, changes, error, fetchedAt } = useCryptoPrices(ids)
   const items = useMemo(
-    () => holdings.map((holding) => ({ holding, state: computeHolding(holding, now, prices) })),
-    [holdings, now, prices],
+    () =>
+      holdings.map((holding) => ({
+        holding,
+        state: computeHolding(holding, now, prices, changes),
+      })),
+    [holdings, now, prices, changes],
   )
   return { items, pricesError: error, pricesAt: fetchedAt }
 }

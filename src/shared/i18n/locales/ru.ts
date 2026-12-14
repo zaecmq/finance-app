@@ -342,6 +342,7 @@ const ru: Messages = {
       tax: 'налог {{tax}}%',
       schedule: 'График выплат',
       past: '{{count}} уже было',
+      day: 'за сутки',
       avg: 'средняя {{value}}',
       lots: 'покупок: {{count}}',
       edit: 'Изменить',
