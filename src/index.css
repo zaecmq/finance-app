@@ -5,11 +5,11 @@
 :root,
 [data-theme='dark'] {
   color-scheme: dark;
-  --bg: #0e0b1a;
-  --surface: #171327;
-  --surface-2: #211b36;
+  --bg: #07050d;
+  --surface: #100c1b;
+  --surface-2: #181229;
   --text: #f4f1ff;
-  --muted: #a49cc4; /* ≥ 4.5:1 on --bg */
+  --muted: #9d95bd; /* ≥ 4.5:1 on --bg */
   --accent: #8b5cf6;
   --accent-soft: #a78bfa;
   --accent-contrast: #ffffff;
@@ -18,14 +18,14 @@
   --expense: #fb7f86;
   --border: rgb(255 255 255 / 0.1);
 
-  --glass-bg: rgb(255 255 255 / 0.07);
-  --glass-bg-strong: rgb(255 255 255 / 0.11);
-  --glass-border: rgb(255 255 255 / 0.14);
-  --glass-shadow: 0 10px 40px -12px rgb(0 0 0 / 0.55);
-  --glass-bar: rgb(28 22 48 / 0.8);
-  --glow-1: rgb(139 92 246 / 0.38);
-  --glow-2: rgb(99 102 241 / 0.26);
-  --glow-3: rgb(192 132 252 / 0.22);
+  --glass-bg: rgb(255 255 255 / 0.045);
+  --glass-bg-strong: rgb(255 255 255 / 0.075);
+  --glass-border: rgb(255 255 255 / 0.1);
+  --glass-shadow: 0 10px 40px -12px rgb(0 0 0 / 0.75);
+  --glass-bar: rgb(16 12 27 / 0.92);
+  --glow-1: rgb(139 92 246 / 0.22);
+  --glow-2: rgb(99 102 241 / 0.13);
+  --glow-3: rgb(192 132 252 / 0.1);
 }
 
 [data-theme='light'] {

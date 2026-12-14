@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import i18n from '../i18n'
 import { usePrefs } from './store'
 
-const THEME_COLORS = { dark: '#0E0B1A', light: '#F6F4FB' } as const
+const THEME_COLORS = { dark: '#07050D', light: '#F6F4FB' } as const
 
 /** Applies theme, glass effect and language to the page whenever they change. */
 export function useApplyPrefs(): void {
