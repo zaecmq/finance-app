@@ -1,0 +1,72 @@
+import type { Messages } from './uk'
+
+const en: Messages = {
+  app: { name: 'Finance' },
+  nav: {
+    home: 'Home',
+    transactions: 'Transactions',
+    savings: 'Savings',
+    analytics: 'Analytics',
+    more: 'More',
+  },
+  actions: {
+    expense: 'Expense',
+    income: 'Income',
+    transfer: 'Transfer',
+    add: 'Add transaction',
+  },
+  common: { close: 'Close', comingIn: 'Coming in phase {{phase}}' },
+  home: {
+    totalBalance: 'Total balance',
+    hideAmounts: 'Hide amounts',
+    showAmounts: 'Show amounts',
+    displayCurrency: 'Total currency',
+    accounts: 'Accounts',
+    noAccounts: 'No accounts yet',
+    savingsLive: 'Live savings',
+    live: 'live',
+    nextPayout: 'Next payout',
+    noPayouts: 'Add a deposit, bonds or crypto and watch the interest tick here',
+    recent: 'Recent transactions',
+    noTransactions: 'No transactions yet',
+  },
+  transactions: {
+    title: 'Transactions',
+    empty: 'All your expenses, income and transfers with search and filters.',
+  },
+  savings: {
+    title: 'Savings',
+    empty: 'Deposits, government bonds, USD savings and crypto — live prices and payout dates.',
+  },
+  analytics: {
+    title: 'Analytics',
+    empty: 'Spending charts, balance forecast, payment calendar and net worth.',
+  },
+  more: {
+    title: 'More',
+    appearance: 'Appearance',
+    theme: 'Theme',
+    themeDark: 'Dark',
+    themeLight: 'Light',
+    themeSystem: 'System',
+    glass: 'Glass effect',
+    glassHint: 'Turn off if your phone feels slow',
+    language: 'Language',
+    data: 'Data',
+    storage: 'Protect data from auto-cleanup',
+    storagePersisted: 'On — the browser will not delete data by itself',
+    storageNotPersisted: 'Not guaranteed — install the app or tap “Protect”',
+    storageUnsupported: 'Not supported by this browser',
+    storageProtect: 'Protect',
+    storageNote: 'All data stays on this device only. There is no server.',
+    install: 'Install as an app',
+    installHint: 'Desktop icon, runs without the browser, works offline',
+    installButton: 'Install',
+    installed: 'App is installed',
+    installManual: 'Browser menu ⋮ → “Install app” / “Add to Home screen”',
+    about: 'About',
+    version: 'Version {{version}} · Phase {{phase}}',
+  },
+}
+
+export default en

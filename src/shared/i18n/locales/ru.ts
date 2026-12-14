@@ -1,0 +1,72 @@
+import type { Messages } from './uk'
+
+const ru: Messages = {
+  app: { name: 'Финансы' },
+  nav: {
+    home: 'Главная',
+    transactions: 'Операции',
+    savings: 'Накопления',
+    analytics: 'Аналитика',
+    more: 'Ещё',
+  },
+  actions: {
+    expense: 'Расход',
+    income: 'Доход',
+    transfer: 'Перевод',
+    add: 'Добавить операцию',
+  },
+  common: { close: 'Закрыть', comingIn: 'Появится в фазе {{phase}}' },
+  home: {
+    totalBalance: 'Общий баланс',
+    hideAmounts: 'Скрыть суммы',
+    showAmounts: 'Показать суммы',
+    displayCurrency: 'Валюта итога',
+    accounts: 'Счета',
+    noAccounts: 'Счетов пока нет',
+    savingsLive: 'Накопления вживую',
+    live: 'вживую',
+    nextPayout: 'Ближайшая выплата',
+    noPayouts: 'Добавь депозит, ОВГЗ или крипту — и здесь будут тикать проценты',
+    recent: 'Последние операции',
+    noTransactions: 'Операций пока нет',
+  },
+  transactions: {
+    title: 'Операции',
+    empty: 'Здесь будет список всех расходов, доходов и переводов с поиском и фильтрами.',
+  },
+  savings: {
+    title: 'Накопления',
+    empty: 'Депозиты, ОВГЗ, доллары под проценты и крипта — с ценами вживую и датами выплат.',
+  },
+  analytics: {
+    title: 'Аналитика',
+    empty: 'Графики расходов, прогноз баланса, календарь платежей и чистый капитал.',
+  },
+  more: {
+    title: 'Ещё',
+    appearance: 'Внешний вид',
+    theme: 'Тема',
+    themeDark: 'Тёмная',
+    themeLight: 'Светлая',
+    themeSystem: 'Как в системе',
+    glass: 'Эффект стекла',
+    glassHint: 'Выключи, если телефон тормозит',
+    language: 'Язык',
+    data: 'Данные',
+    storage: 'Защита данных от автоочистки',
+    storagePersisted: 'Включено — браузер не удалит данные сам',
+    storageNotPersisted: 'Не гарантировано — установи приложение или нажми «Защитить»',
+    storageUnsupported: 'Браузер не поддерживает',
+    storageProtect: 'Защитить',
+    storageNote: 'Все данные хранятся только на этом устройстве. Сервера нет.',
+    install: 'Установить как приложение',
+    installHint: 'Иконка на рабочем столе, запуск без браузера, работа офлайн',
+    installButton: 'Установить',
+    installed: 'Приложение установлено',
+    installManual: 'Меню браузера ⋮ → «Установить приложение» / «Добавить на главный экран»',
+    about: 'О приложении',
+    version: 'Версия {{version}} · Фаза {{phase}}',
+  },
+}
+
+export default ru

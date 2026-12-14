@@ -1,0 +1,89 @@
+/**
+ * Data model (schema v1). Every record carries sync-ready metadata:
+ * id (UUID), createdAt, updatedAt, deletedAt (soft delete). Timestamps are ms since epoch.
+ * Money is integer minor units (see shared/lib/money.ts).
+ */
+
+export interface BaseEntity {
+  id: string
+  createdAt: number
+  updatedAt: number
+  deletedAt?: number | null
+}
+
+export type AccountType =
+  'cash' | 'bank_card' | 'bank_jar' | 'deposit' | 'bond' | 'crypto_exchange' | 'broker' | 'other'
+
+export type Bank = 'monobank' | 'privatbank' | 'other'
+
+export interface Account extends BaseEntity {
+  name: string
+  type: AccountType
+  currency: string
+  bank?: Bank
+  icon: string
+  color: string
+  /** opening balance in minor units */
+  initialBalance: number
+  includeInTotal: boolean
+  archived: boolean
+  order: number
+}
+
+export type TransactionType = 'expense' | 'income' | 'transfer'
+export type TransactionSource = 'manual' | 'quick_text' | 'voice' | 'receipt' | 'monobank'
+
+export interface Transaction extends BaseEntity {
+  type: TransactionType
+  accountId: string
+  toAccountId?: string
+  /** always positive, minor units of `currency` */
+  amount: number
+  currency: string
+  /** for transfers with conversion: amount received, in the target account currency */
+  toAmount?: number
+  /** snapshot of the exchange rate at the moment of the operation */
+  fxRate?: number
+  categoryId?: string
+  tagIds: string[]
+  note: string
+  /** when it happened (ms) */
+  date: number
+  source: TransactionSource
+  /** id from an import (Monobank) to avoid duplicates */
+  externalId?: string
+  splitId?: string
+  cashback?: number
+  receiptImage?: Blob
+}
+
+export type CategoryKind = 'expense' | 'income'
+
+export interface Category extends BaseEntity {
+  name: string
+  /** key for built-in categories so they can be translated */
+  builtinKey?: string
+  parentId?: string
+  kind: CategoryKind
+  icon: string
+  color: string
+  order: number
+}
+
+export interface Tag extends BaseEntity {
+  name: string
+  color: string
+}
+
+export interface SettingRow {
+  key: string
+  value: unknown
+  updatedAt: number
+}
+
+export interface RateCacheRow {
+  /** e.g. "nbu:USD" or "mono:USD/UAH" */
+  key: string
+  rate: number
+  fetchedAt: number
+}

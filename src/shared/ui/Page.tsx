@@ -1,0 +1,54 @@
+import { motion } from 'motion/react'
+import type { LucideIcon } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import { GlassCard } from './GlassCard'
+
+export function Page({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.25, ease: 'easeOut' }}
+      className="mx-auto w-full max-w-6xl px-4 pt-6 sm:px-6 lg:px-10 lg:pt-10"
+    >
+      {title && (
+        <h1 className="mb-5 text-[28px] font-bold tracking-tight lg:text-[32px]">{title}</h1>
+      )}
+      {children}
+    </motion.div>
+  )
+}
+
+/** Friendly placeholder for screens/blocks that arrive in a later phase. */
+export function EmptyState({
+  icon: Icon,
+  title,
+  text,
+  phase,
+}: {
+  icon: LucideIcon
+  title?: string
+  text: string
+  phase?: number
+}) {
+  const { t } = useTranslation()
+  return (
+    <GlassCard className="flex flex-col items-center gap-3 py-10 text-center">
+      <span className="grid size-14 place-items-center rounded-2xl bg-accent/15 text-lavender">
+        <Icon size={26} aria-hidden />
+      </span>
+      {title && <p className="font-semibold">{title}</p>}
+      <p className="max-w-sm text-sm text-muted">{text}</p>
+      {phase !== undefined && <Badge>{t('common.comingIn', { phase })}</Badge>}
+    </GlassCard>
+  )
+}
+
+export function Badge({ children }: { children: ReactNode }) {
+  return (
+    <span className="rounded-full bg-accent/15 px-3 py-1 text-xs font-medium text-lavender ring-1 ring-accent/25">
+      {children}
+    </span>
+  )
+}

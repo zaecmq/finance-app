@@ -1,0 +1,65 @@
+import { AnimatePresence, motion } from 'motion/react'
+import { X } from 'lucide-react'
+import { useEffect, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { useTranslation } from 'react-i18next'
+
+interface Props {
+  open: boolean
+  onClose: () => void
+  title: string
+  children: ReactNode
+}
+
+/** Bottom sheet on phones, centred dialog on wide screens. */
+export function Sheet({ open, onClose, title, children }: Props) {
+  const { t } = useTranslation()
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, onClose])
+
+  return createPortal(
+    <AnimatePresence>
+      {open && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
+          <motion.div
+            className="absolute inset-0 bg-black/50"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={onClose}
+          />
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label={title}
+            className="glass-bar relative w-full max-w-lg rounded-t-[28px] p-5 pb-[calc(env(safe-area-inset-bottom)+24px)] sm:rounded-[28px] sm:pb-6"
+            initial={{ y: 40, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 40, opacity: 0 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 36 }}
+          >
+            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-muted/40 sm:hidden" />
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-semibold">{title}</h2>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label={t('common.close')}
+                className="grid size-11 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
+              >
+                <X size={20} />
+              </button>
+            </div>
+            {children}
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>,
+    document.body,
+  )
+}

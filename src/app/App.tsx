@@ -1,0 +1,27 @@
+import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { AnalyticsPage } from '../features/analytics/AnalyticsPage'
+import { HomePage } from '../features/home/HomePage'
+import { MorePage } from '../features/more/MorePage'
+import { SavingsPage } from '../features/savings/SavingsPage'
+import { TransactionsPage } from '../features/transactions/TransactionsPage'
+import { useApplyPrefs } from '../shared/prefs/useApplyPrefs'
+import { AppShell } from './AppShell'
+
+// HashRouter (#/path) works on any static hosting, incl. GitHub Pages, and offline.
+export function App() {
+  useApplyPrefs()
+  return (
+    <HashRouter>
+      <Routes>
+        <Route element={<AppShell />}>
+          <Route index element={<HomePage />} />
+          <Route path="transactions" element={<TransactionsPage />} />
+          <Route path="savings" element={<SavingsPage />} />
+          <Route path="analytics" element={<AnalyticsPage />} />
+          <Route path="more" element={<MorePage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Routes>
+    </HashRouter>
+  )
+}
