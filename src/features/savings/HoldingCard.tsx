@@ -48,11 +48,11 @@ function CryptoRow({ item }: { item: HoldingWithState }) {
   if (h.kind !== 'crypto') return null
 
   // show money in the currency chosen at the top (falls back to $ until rates load)
+  // big amounts without kopecks/cents read easier (3 839 160 ₴, not 3 839 160,00 ₴)
   const conv = (usdCents: number) => {
     const v = valueIn(usdCents, 'USD', displayCurrency, rates)
-    return v === null
-      ? formatFloat(usdCents, 'USD', lang, 2)
-      : formatFloat(v, displayCurrency, lang, 2)
+    const [amount, cur] = v === null ? [usdCents, 'USD'] : [v, displayCurrency]
+    return formatFloat(amount, cur, lang, Math.abs(amount) >= 100_000 ? 0 : 2)
   }
   const qty = (s.qty ?? Number(h.quantity)).toLocaleString(intlLocale(lang), {
     maximumFractionDigits: 8,
