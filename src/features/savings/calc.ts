@@ -1,11 +1,13 @@
 import { addDays, addMonths } from 'date-fns'
 import type {
   BondHolding,
+  BondLot,
   CryptoHolding,
   CryptoLot,
   DepositHolding,
   EarnHolding,
   Holding,
+  TopUp,
 } from './types'
 
 /**
@@ -75,6 +77,8 @@ interface AccrualInput {
   now: number
   /** for open-ended products: how far ahead to list events */
   horizon: number
+  /** top-ups after opening, any order */
+  adds?: TopUp[]
 }
 
 interface AccrualResult {
@@ -86,31 +90,69 @@ interface AccrualResult {
   capitalized: number
   finalPrincipal: number
   matured: boolean
+  /** principal + top-ups made so far */
+  invested: number
 }
 
 function accrue(i: AccrualInput): AccrualResult {
   const r = i.rate / 100
   const keep = 1 - i.tax
-  let P = i.principal
+  const yearMs = 365 * DAY
+  // top-ups on or before the start simply increase the opening amount
+  const adds = (i.adds ?? []).filter((a) => a.amount !== 0).sort((a, b) => a.date - b.date)
+  let P = i.principal + adds.filter((a) => a.date <= i.start).reduce((s, a) => s + a.amount, 0)
+  const later = adds.filter((a) => a.date > i.start)
+  let ai = 0
   let prev = i.start
   let paid = 0
   let capitalized = 0
-  let cur: { P: number; prev: number; next: number } | null = null
+  let accrued = 0
+  let perSecond = 0
+  let current = false
   const events: PayoutEvent[] = []
   const limit = i.end ?? i.horizon
+
+  /** interest for [from, to) with top-ups inside, advancing P; returns gross */
+  const integrate = (from: number, to: number) => {
+    let g = 0
+    let t = from
+    while (ai < later.length && later[ai].date < to) {
+      const d = later[ai].date
+      if (d > t) {
+        g += (P * r * (d - t)) / yearMs
+        t = d
+      }
+      P += later[ai].amount
+      ai++
+    }
+    g += (P * r * (to - t)) / yearMs
+    return g
+  }
 
   for (let k = 1; k < 20000; k++) {
     let b = i.boundary(k)
     if (i.end !== null && b > i.end) b = i.end
     if (b <= prev) break
-    if (i.end === null && b > limit) {
-      // open-ended: still need the running period that contains "now"
-      if (i.now >= prev && i.now < b) cur = { P, prev, next: b }
-      break
+    const open = i.end === null && b > limit
+    if (i.now >= prev && i.now < b) {
+      // running period: accrue up to "now" (top-ups up to now are applied to P)
+      const g = integrate(prev, i.now)
+      accrued = g * keep
+      perSecond = ((P * r * keep) / yearMs) * 1000
+      current = true
+      if (open) break
+      const gross = g + integrate(i.now, b)
+      pushPeriod(b, gross)
+    } else {
+      if (open) break
+      pushPeriod(b, integrate(prev, b))
     }
-    const gross = (P * r * ((b - prev) / DAY)) / 365
+    prev = b
+    if (i.end !== null && b >= i.end) break
+  }
+
+  function pushPeriod(b: number, gross: number) {
     const net = gross * keep
-    if (i.now >= prev && i.now < b) cur = { P, prev, next: b }
     events.push({
       holdingId: i.id,
       date: b,
@@ -124,10 +166,13 @@ function accrue(i: AccrualInput): AccrualResult {
       else paid += net
     }
     if (i.capitalize) P += net
-    prev = b
-    if (i.end !== null && b >= i.end) break
   }
 
+  // apply any remaining top-ups (after the last boundary) to the final amount
+  while (ai < later.length) P += later[ai++].amount
+
+  const invested =
+    i.principal + adds.filter((a) => a.date <= i.now).reduce((s, a) => s + a.amount, 0)
   const matured = i.end !== null && i.now >= i.end
   if (i.now < i.start) {
     return {
@@ -139,32 +184,21 @@ function accrue(i: AccrualInput): AccrualResult {
       capitalized: 0,
       finalPrincipal: P,
       matured,
+      invested: i.principal,
     }
   }
-  if (!cur) {
-    // after the last boundary
-    return {
-      events,
-      value: P,
-      accrued: 0,
-      perSecond: 0,
-      paid,
-      capitalized,
-      finalPrincipal: P,
-      matured,
-    }
-  }
-  const perSecond = (cur.P * r * keep) / 365 / 86_400
-  const accrued = perSecond * ((i.now - cur.prev) / 1000)
+  // value now = principal incl. top-ups/capitalisation so far + accrued in the running period
+  const nowPrincipal = invested + capitalized
   return {
     events,
-    value: cur.P + accrued,
-    accrued,
-    perSecond,
+    value: current ? nowPrincipal + accrued : P,
+    accrued: current ? accrued : 0,
+    perSecond: current ? perSecond : 0,
     paid,
     capitalized,
     finalPrincipal: P,
     matured,
+    invested,
   }
 }
 
@@ -189,6 +223,7 @@ export function computeDeposit(h: DepositHolding, now: number): HoldingState {
     tax: h.taxRate,
     now,
     horizon: end,
+    adds: h.topUps,
   })
   const events = [
     ...a.events,
@@ -206,7 +241,7 @@ export function computeDeposit(h: DepositHolding, now: number): HoldingState {
     .reduce((s, e) => s + e.amount, 0)
   return {
     value: a.matured ? a.finalPrincipal : a.value,
-    invested: h.principal,
+    invested: a.invested,
     accrued: a.accrued,
     perSecond: a.perSecond,
     paid: a.paid,
@@ -238,6 +273,7 @@ export function computeEarn(h: EarnHolding, now: number): HoldingState {
     tax: h.taxRate,
     now,
     horizon: Math.max(now, h.startDate) + 400 * DAY,
+    adds: h.topUps,
   })
   const events = [...a.events]
   if (h.endDate !== null) {
@@ -252,7 +288,7 @@ export function computeEarn(h: EarnHolding, now: number): HoldingState {
   }
   return {
     value: a.value,
-    invested: h.amount,
+    invested: a.invested,
     accrued: a.accrued,
     perSecond: a.perSecond,
     paid: a.paid,
@@ -279,21 +315,51 @@ export function bondCouponDates(
   return out.sort((a, b) => a - b)
 }
 
+/** Purchases of a bond position (older records have just one). */
+export function bondLots(h: BondHolding): BondLot[] {
+  return h.lots?.length ? h.lots : [{ qty: h.quantity, price: h.price, date: h.purchaseDate }]
+}
+
+/** Totals kept on the record for older code: quantity, average price, first purchase date. */
+export function bondTotals(lots: BondLot[]): {
+  quantity: number
+  price: number
+  purchaseDate: number
+} {
+  const quantity = lots.reduce((s, l) => s + l.qty, 0)
+  const cost = lots.reduce((s, l) => s + l.qty * l.price, 0)
+  return {
+    quantity,
+    price: quantity ? Math.round(cost / quantity) : 0,
+    purchaseDate: Math.min(...lots.map((l) => l.date)),
+  }
+}
+
 export function computeBond(h: BondHolding, now: number): HoldingState {
-  const dates = bondCouponDates(h)
+  const lots = bondLots(h).filter((l) => l.qty > 0)
+  const first = Math.min(...lots.map((l) => l.date))
+  const dates = bondCouponDates({ ...h, purchaseDate: first })
   const couponPerBond = (h.nominal * h.couponRate) / 100 / Math.max(1, h.couponsPerYear)
-  const grossCoupon = couponPerBond * h.quantity
-  const netCoupon = grossCoupon * (1 - h.taxRate)
-  const paidDates = dates.filter((d) => d > h.purchaseDate && d <= h.maturityDate)
-  const events: PayoutEvent[] = paidDates.map((date) => ({
-    holdingId: h.id,
-    date,
-    amount: netCoupon,
-    gross: grossCoupon,
-    kind: 'coupon',
-    currency: h.currency,
-  }))
-  const redemption = h.nominal * h.quantity
+  const keep = 1 - h.taxRate
+  // a coupon is paid on every bond held before the coupon date
+  const heldAt = (d: number) => lots.filter((l) => l.date < d).reduce((s, l) => s + l.qty, 0)
+
+  const events: PayoutEvent[] = dates
+    .filter((d) => d > first && d <= h.maturityDate)
+    .map((date) => {
+      const gross = couponPerBond * heldAt(date)
+      return {
+        holdingId: h.id,
+        date,
+        amount: gross * keep,
+        gross,
+        kind: 'coupon' as const,
+        currency: h.currency,
+      }
+    })
+    .filter((e) => e.gross > 0)
+  const totalQty = lots.reduce((s, l) => s + l.qty, 0)
+  const redemption = h.nominal * totalQty
   events.push({
     holdingId: h.id,
     date: h.maturityDate,
@@ -303,29 +369,36 @@ export function computeBond(h: BondHolding, now: number): HoldingState {
     currency: h.currency,
   })
 
-  const invested = h.price * h.quantity
+  const bought = lots.filter((l) => l.date <= now)
+  const invested = bought.reduce((s, l) => s + l.qty * l.price, 0)
   const matured = now >= h.maturityDate
   const paid = events
     .filter((e) => e.kind === 'coupon' && e.date <= now)
     .reduce((s, e) => s + e.amount, 0)
 
+  // accrued coupon: each purchase accrues from max(its date, previous coupon) to the next coupon
   let accrued = 0
   let perSecond = 0
-  if (now >= h.purchaseDate && !matured) {
-    const prevC = Math.max(h.purchaseDate, ...dates.filter((d) => d <= now))
-    const nextC = dates.find((d) => d > now)
-    if (nextC !== undefined && nextC > prevC) {
-      perSecond = netCoupon / ((nextC - prevC) / 1000)
-      accrued = perSecond * ((now - prevC) / 1000)
+  const nextC = dates.find((d) => d > now)
+  if (!matured && nextC !== undefined) {
+    const prevCoupon = Math.max(-Infinity, ...dates.filter((d) => d <= now))
+    for (const l of bought) {
+      const from = Math.max(l.date, prevCoupon)
+      if (nextC <= from) continue
+      const ps = (couponPerBond * l.qty * keep) / ((nextC - from) / 1000)
+      perSecond += ps
+      accrued += ps * ((now - from) / 1000)
     }
   }
-  // the discount/premium vs nominal is earned gradually until maturity
-  const life = h.maturityDate - h.purchaseDate
-  const share = life > 0 ? Math.min(1, Math.max(0, (now - h.purchaseDate) / life)) : 1
-  const amortized = (redemption - invested) * share
+  // the discount/premium vs nominal is earned gradually until maturity, per purchase
+  const amortized = bought.reduce((s, l) => {
+    const life = h.maturityDate - l.date
+    const share = life > 0 ? Math.min(1, Math.max(0, (now - l.date) / life)) : 1
+    return s + (h.nominal - l.price) * l.qty * share
+  }, 0)
 
   const ytm = xirr([
-    { amount: -invested, date: h.purchaseDate },
+    ...lots.map((l) => ({ amount: -l.qty * l.price, date: l.date })),
     ...events.map((e) => ({ amount: e.amount, date: e.date })),
   ])
 
@@ -342,6 +415,7 @@ export function computeBond(h: BondHolding, now: number): HoldingState {
     endDate: h.maturityDate,
     ytm: ytm ?? undefined,
     matured,
+    qty: bought.reduce((s, l) => s + l.qty, 0),
   }
 }
 

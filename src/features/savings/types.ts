@@ -28,6 +28,8 @@ export interface DepositHolding extends HoldingBase {
   payout: 'monthly' | 'end'
   /** 0.23 = 23 % */
   taxRate: number
+  /** money added later ("докинути") */
+  topUps?: TopUp[]
 }
 
 /** Government bonds (ОВДП / military bonds) in UAH, USD or EUR. */
@@ -48,6 +50,24 @@ export interface BondHolding extends HoldingBase {
   /** explicit coupon dates (ms). Empty → generated backwards from maturity. */
   couponDates: number[]
   taxRate: number
+  /**
+   * Individual purchases. When present, quantity / price / purchaseDate above are
+   * kept as totals (sum, average price, first date) for older code.
+   */
+  lots?: BondLot[]
+}
+
+export interface BondLot {
+  qty: number
+  /** price per bond, minor units */
+  price: number
+  date: number
+}
+
+export interface TopUp {
+  date: number
+  /** minor units; negative = withdrawal */
+  amount: number
 }
 
 /** Crypto "Earn" / savings product: stablecoin or coin earning a % per year. */
@@ -64,6 +84,7 @@ export interface EarnHolding extends HoldingBase {
   /** interest is added to the amount (auto-compound) */
   compounding: boolean
   taxRate: number
+  topUps?: TopUp[]
 }
 
 /** A coin in the crypto portfolio, priced live. */

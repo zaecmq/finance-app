@@ -1,6 +1,8 @@
 import { format, startOfMonth } from 'date-fns'
 import { CalendarClock, Plus, TrendingUp, Wallet } from 'lucide-react'
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
+import { db } from '../../shared/db/db'
+import { stackDuplicates } from './stack'
 import { useTranslation } from 'react-i18next'
 import { useAccounts, useBalances, useTransactions } from '../../shared/data/hooks'
 import { dfLocale } from '../../shared/lib/dates'
@@ -26,6 +28,10 @@ export function SavingsPage() {
   const lang = i18n.language
   const { hideAmounts: hide, displayCurrency, setDisplayCurrency } = usePrefs()
   const add = useHoldingSheets((s) => s.add)
+  // one position per coin / bond issue: merge older duplicates
+  useEffect(() => {
+    void stackDuplicates(db)
+  }, [])
   const now = useNow(5000)
   const { items, pricesError } = useHoldingStates(now)
   const { rates } = useRates()

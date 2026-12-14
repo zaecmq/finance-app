@@ -150,13 +150,16 @@ export function useHoldingStates(now: number): {
     .filter((h) => h.kind === 'crypto')
     .map((h) => (h.kind === 'crypto' ? h.coinId : ''))
   const { prices, changes, error, fetchedAt } = useCryptoPrices(ids)
+  // a change made a moment ago (top-up, purchase) counts immediately, not at the next tick
+  const latest = holdings.reduce((m, x) => Math.max(m, x.updatedAt ?? 0), 0)
+  const at = Math.max(now, latest)
   const items = useMemo(
     () =>
       holdings.map((holding) => ({
         holding,
-        state: computeHolding(holding, now, prices, changes),
+        state: computeHolding(holding, at, prices, changes),
       })),
-    [holdings, now, prices, changes],
+    [holdings, at, prices, changes],
   )
   return { items, pricesError: error, pricesAt: fetchedAt }
 }

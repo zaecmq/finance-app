@@ -5,6 +5,8 @@ import {
   computeCrypto,
   computeDeposit,
   computeEarn,
+  bondTotals,
+  computeHolding,
   formatQty,
   summarizeLots,
   upcomingPayouts,
@@ -240,5 +242,53 @@ describe('crypto purchases', () => {
       ]).qty,
     ).toBe(0.3)
     expect(formatQty(0.1 + 0.2)).toBe('0.3')
+  })
+})
+
+describe('top-ups and stacked purchases', () => {
+  it('deposit top-up earns interest from its date', () => {
+    const base = computeDeposit(deposit(), d(2027, 1, 31))
+    const topped = computeDeposit(
+      deposit({ topUps: [{ date: d(2027, 1, 16), amount: 500_000 }] }),
+      d(2027, 1, 31),
+    )
+    expect(topped.invested).toBe(1_500_000)
+    // extra interest = 5 000 ₴ × 16% × 15 days / 365, after 23% tax
+    expect(topped.accrued - base.accrued).toBeCloseTo((500_000 * 0.16 * 15 * 0.77) / 365, 4)
+    expect(topped.value).toBeCloseTo(1_500_000 + topped.accrued, 4)
+    expect(topped.perSecond).toBeCloseTo(base.perSecond * 1.5, 10)
+    const jan = topped.events[0]
+    expect(jan.gross).toBeCloseTo((1_000_000 * 0.16 * 31 + 500_000 * 0.16 * 16) / 365, 4)
+    expect(topped.events.at(-1)?.amount).toBe(1_500_000) // principal returned incl. top-up
+  })
+
+  it('earn top-up joins compounding', () => {
+    const s = computeEarn(
+      earn({ topUps: [{ date: d(2027, 7, 2), amount: 100_000 }] }),
+      d(2028, 1, 1),
+    )
+    expect(s.invested).toBe(200_000)
+    expect(s.value).toBeGreaterThan(200_000 + 4000)
+  })
+
+  it('bond bought twice: coupons only on bonds held before each coupon date', () => {
+    const b2 = bond({
+      lots: [
+        { qty: 10, price: 98_000, date: d(2027, 1, 15) },
+        { qty: 5, price: 99_000, date: d(2027, 7, 1) },
+      ],
+    })
+    const s = computeBond(b2, d(2027, 8, 1))
+    const coupons = s.events.filter((e) => e.kind === 'coupon')
+    expect(coupons.map((e) => e.amount)).toEqual([80_000, 120_000, 120_000]) // 10 then 15 bonds × 80 ₴
+    expect(s.events.at(-1)).toMatchObject({ kind: 'redemption', amount: 1_500_000 })
+    expect(s.invested).toBe(10 * 98_000 + 5 * 99_000)
+    expect(s.qty).toBe(15)
+    expect(bondTotals(b2.lots!)).toEqual({
+      quantity: 15,
+      price: 98_333,
+      purchaseDate: d(2027, 1, 15),
+    })
+    expect(computeHolding(b2, d(2027, 8, 1)).ytm).toBeGreaterThan(0.16)
   })
 })

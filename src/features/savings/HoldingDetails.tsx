@@ -1,9 +1,10 @@
 import { format } from 'date-fns'
-import { Archive, ArchiveRestore, Pencil, Trash2 } from 'lucide-react'
+import { Archive, ArchiveRestore, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { db } from '../../shared/db/db'
 import { dfLocale } from '../../shared/lib/dates'
+import { intlLocale } from '../../shared/lib/money'
 import { usePrefs } from '../../shared/prefs/store'
 import { ConfirmSheet } from '../../shared/ui/Confirm'
 import { IconBadge, PrimaryButton } from '../../shared/ui/Field'
@@ -12,7 +13,10 @@ import { formatFloat, Ticker } from '../../shared/ui/Ticker'
 import { toast } from '../../shared/ui/Toast'
 import { CoinBadge, KIND_META, relativeDay } from './HoldingCard'
 import { useHoldingStates, useNow } from './hooks'
+import { bondLots } from './calc'
+import { cryptoLots, withBondLots, withCryptoLots } from './stack'
 import { useHoldingSheets } from './store'
+import type { Holding } from './types'
 
 function Stat({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -27,7 +31,7 @@ export function HoldingDetails() {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const hide = usePrefs((s) => s.hideAmounts)
-  const { detailsId, closeDetails, edit } = useHoldingSheets()
+  const { detailsId, closeDetails, edit, topUp } = useHoldingSheets()
   const now = useNow(5000)
   const { items } = useHoldingStates(now)
   const item = items.find((x) => x.holding.id === detailsId)
@@ -203,6 +207,106 @@ export function HoldingDetails() {
           )}
 
           {h.note && <p className="text-sm text-muted">{h.note}</p>}
+
+          {/* purchases / top-ups with delete */}
+          {(() => {
+            type Row = { key: string; left: string; right: string; onDelete?: () => void }
+            let title = ''
+            let rows: Row[] = []
+            if (h.kind === 'crypto') {
+              const lots = cryptoLots(h)
+              title = t('savings.d.purchases')
+              rows = lots.map((l, i) => ({
+                key: String(i),
+                left: `${Number(l.qty).toLocaleString(intlLocale(lang), { maximumFractionDigits: 8 })} ${h.symbol.toUpperCase()}`,
+                right: formatFloat(l.cost * 100, 'USD', lang, 2),
+                onDelete:
+                  lots.length > 1
+                    ? () =>
+                        void db.holdings.put(
+                          withCryptoLots(
+                            h,
+                            lots.filter((_, j) => j !== i),
+                          ),
+                        )
+                    : undefined,
+              }))
+            } else if (h.kind === 'bond') {
+              const lots = bondLots(h)
+              title = t('savings.d.purchases')
+              rows = lots.map((l, i) => ({
+                key: String(i),
+                left: `${date(l.date)} · ${t('savings.d.pcs', { count: l.qty })}`,
+                right: t('savings.d.perPiece', {
+                  value: formatFloat(l.price, h.currency, lang, 2),
+                }),
+                onDelete:
+                  lots.length > 1
+                    ? () =>
+                        void db.holdings.put(
+                          withBondLots(
+                            h,
+                            lots.filter((_, j) => j !== i),
+                          ),
+                        )
+                    : undefined,
+              }))
+            } else if (h.topUps?.length) {
+              title = t('savings.d.topUps')
+              rows = [...h.topUps]
+                .map((tu, i) => ({ tu, i }))
+                .sort((a, b) => a.tu.date - b.tu.date)
+                .map(({ tu, i }) => ({
+                  key: String(i),
+                  left: date(tu.date),
+                  right: formatFloat(tu.amount, h.currency, lang, 2, true),
+                  onDelete: () =>
+                    void db.holdings.put({
+                      ...h,
+                      topUps: h.topUps!.filter((_, j) => j !== i),
+                    } as Holding),
+                }))
+            }
+            if (!rows.length || (rows.length === 1 && h.kind !== 'deposit' && h.kind !== 'earn'))
+              return null
+            return (
+              <div>
+                <p className="mb-1 px-1 text-[13px] font-semibold text-muted">{title}</p>
+                <div className="flex flex-col rounded-2xl bg-surface-2/40 ring-1 ring-line">
+                  {rows.map((r) => (
+                    <div
+                      key={r.key}
+                      className="flex items-center gap-2 border-b border-line px-3 py-1.5 last:border-0"
+                    >
+                      <span className="tabular min-w-0 flex-1 truncate text-sm">{r.left}</span>
+                      <span className="tabular shrink-0 text-sm font-semibold">
+                        {hide ? '••••' : r.right}
+                      </span>
+                      {r.onDelete && (
+                        <button
+                          type="button"
+                          aria-label={t('common.delete')}
+                          onClick={r.onDelete}
+                          className="grid size-9 shrink-0 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-expense"
+                        >
+                          <X size={16} />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )
+          })()}
+
+          {!s.matured && (
+            <PrimaryButton onClick={() => topUp(h.id)}>
+              <Plus size={18} />
+              {h.kind === 'deposit' || h.kind === 'earn'
+                ? t('savings.top.topUp')
+                : t('savings.top.buy')}
+            </PrimaryButton>
+          )}
 
           <div className="grid grid-cols-3 gap-2">
             <PrimaryButton tone="ghost" onClick={() => edit(h.id)}>

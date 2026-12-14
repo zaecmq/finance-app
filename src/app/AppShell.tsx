@@ -6,6 +6,7 @@ import { haptic } from '../shared/lib/haptic'
 import { AccountForm } from '../features/accounts/AccountForm'
 import { HoldingDetails } from '../features/savings/HoldingDetails'
 import { HoldingForm } from '../features/savings/HoldingForm'
+import { TopUpSheet } from '../features/savings/TopUpSheet'
 import { useNetWorthSnapshot } from '../features/savings/useNetWorthSnapshot'
 import { TransactionSheet } from '../features/transactions/TransactionSheet'
 import { DebugOverlay } from '../shared/ui/DebugOverlay'
@@ -132,6 +133,7 @@ export function AppShell() {
       <AccountForm />
       <HoldingDetails />
       <HoldingForm />
+      <TopUpSheet />
       <ToastHost />
       <DebugOverlay />
     </div>

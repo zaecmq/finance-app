@@ -11,7 +11,8 @@ import { Segmented } from '../../shared/ui/Segmented'
 import { Sheet } from '../../shared/ui/Sheet'
 import { Switch } from '../../shared/ui/Switch'
 import { toast } from '../../shared/ui/Toast'
-import { bondCouponDates, formatQty, summarizeLots } from './calc'
+import { bondCouponDates, bondTotals, formatQty, summarizeLots } from './calc'
+import { addOrStack } from './stack'
 import { KIND_META } from './HoldingCard'
 import { searchCoins, useCryptoPrices, type CoinHit } from './hooks'
 import { parseDepositText, pdfToText } from './pdfDeposit'
@@ -310,10 +311,12 @@ export function HoldingForm() {
       }
     }
     if (kind === 'bond') {
-      const quantity = Math.round(numIn(f.quantity))
+      const multi =
+        editing?.kind === 'bond' && (editing.lots?.length ?? 0) > 1 ? editing.lots! : null
+      const quantity = multi ? 1 : Math.round(numIn(f.quantity))
       const nominal = parseAmount(f.nominal, f.currency)
-      const price = parseAmount(f.price || f.nominal, f.currency)
-      const purchase = dateFromInput(f.start)
+      const price = multi ? 1 : parseAmount(f.price || f.nominal, f.currency)
+      const purchase = multi ? Math.min(...multi.map((l) => l.date)) : dateFromInput(f.start)
       const maturity = dateFromInput(f.maturity)
       const couponRate = numIn(f.rate || '0')
       const list = f.couponDates.trim() ? parseDateList(f.couponDates) : []
@@ -332,10 +335,15 @@ export function HoldingForm() {
         kind,
         name: common.name || (f.isin.trim() ? `ОВДП ${f.isin.trim()}` : t('savings.kinds.bond')),
         isin: f.isin.trim(),
-        quantity,
         nominal,
-        price,
-        purchaseDate: purchase,
+        ...(multi
+          ? { lots: multi, ...bondTotals(multi) }
+          : {
+              lots: [{ qty: quantity, price: price!, date: purchase }],
+              quantity,
+              price: price!,
+              purchaseDate: purchase,
+            }),
         couponRate,
         couponsPerYear: Math.max(1, Number(f.couponsPerYear) || 2),
         maturityDate: maturity,
@@ -363,13 +371,18 @@ export function HoldingForm() {
     }
   }
 
+  const multiLot = editing?.kind === 'bond' && (editing.lots?.length ?? 0) > 1
   const draft = build()
 
   const save = async () => {
     if (!draft) return
-    if (editing) await db.holdings.update(editing.id, draft as Partial<Holding>)
-    else await db.holdings.add({ ...draft, order: Date.now() } as Holding)
-    toast(t('common.saved'))
+    if (editing) {
+      await db.holdings.update(editing.id, draft as Partial<Holding>)
+      toast(t('common.saved'))
+    } else {
+      const r = await addOrStack(db, { ...draft, order: Date.now() })
+      toast(r.stackedInto ? t('savings.stackedInto', { name: r.stackedInto }) : t('common.saved'))
+    }
     closeForm()
   }
 
@@ -705,50 +718,83 @@ export function HoldingForm() {
               placeholder="UA4000…"
               maxLength={20}
             />
-            {row(
-              <TextField
-                label={t('savings.form.quantityBonds')}
-                inputMode="numeric"
-                value={f.quantity}
-                onChange={(e) => set({ quantity: e.target.value })}
-                placeholder="10"
-              />,
-              <TextField
-                label={t('savings.form.nominal')}
-                inputMode="decimal"
-                value={f.nominal}
-                onChange={(e) => set({ nominal: e.target.value })}
-              />,
-            )}
-            {row(
-              <TextField
-                label={t('savings.form.price')}
-                inputMode="decimal"
-                value={f.price}
-                onChange={(e) => set({ price: e.target.value })}
-                placeholder={f.nominal}
-              />,
-              <TextField
-                label={t('savings.form.couponRate')}
-                inputMode="decimal"
-                value={f.rate}
-                onChange={(e) => set({ rate: e.target.value })}
-                placeholder="16"
-              />,
-            )}
-            {row(
-              <TextField
-                label={t('savings.form.purchaseDate')}
-                type="date"
-                value={f.start}
-                onChange={(e) => set({ start: e.target.value })}
-              />,
-              <TextField
-                label={t('savings.form.maturity')}
-                type="date"
-                value={f.maturity}
-                onChange={(e) => set({ maturity: e.target.value })}
-              />,
+            {multiLot ? (
+              <>
+                <p className="rounded-2xl bg-surface-2/60 px-3 py-2 text-sm text-muted ring-1 ring-line">
+                  {t('savings.form.bondLotsNote', {
+                    count: editing?.kind === 'bond' ? editing.lots!.length : 0,
+                  })}
+                </p>
+                {row(
+                  <TextField
+                    label={t('savings.form.nominal')}
+                    inputMode="decimal"
+                    value={f.nominal}
+                    onChange={(e) => set({ nominal: e.target.value })}
+                  />,
+                  <TextField
+                    label={t('savings.form.couponRate')}
+                    inputMode="decimal"
+                    value={f.rate}
+                    onChange={(e) => set({ rate: e.target.value })}
+                    placeholder="16"
+                  />,
+                )}
+                <TextField
+                  label={t('savings.form.maturity')}
+                  type="date"
+                  value={f.maturity}
+                  onChange={(e) => set({ maturity: e.target.value })}
+                />
+              </>
+            ) : (
+              <>
+                {row(
+                  <TextField
+                    label={t('savings.form.quantityBonds')}
+                    inputMode="numeric"
+                    value={f.quantity}
+                    onChange={(e) => set({ quantity: e.target.value })}
+                    placeholder="10"
+                  />,
+                  <TextField
+                    label={t('savings.form.nominal')}
+                    inputMode="decimal"
+                    value={f.nominal}
+                    onChange={(e) => set({ nominal: e.target.value })}
+                  />,
+                )}
+                {row(
+                  <TextField
+                    label={t('savings.form.price')}
+                    inputMode="decimal"
+                    value={f.price}
+                    onChange={(e) => set({ price: e.target.value })}
+                    placeholder={f.nominal}
+                  />,
+                  <TextField
+                    label={t('savings.form.couponRate')}
+                    inputMode="decimal"
+                    value={f.rate}
+                    onChange={(e) => set({ rate: e.target.value })}
+                    placeholder="16"
+                  />,
+                )}
+                {row(
+                  <TextField
+                    label={t('savings.form.purchaseDate')}
+                    type="date"
+                    value={f.start}
+                    onChange={(e) => set({ start: e.target.value })}
+                  />,
+                  <TextField
+                    label={t('savings.form.maturity')}
+                    type="date"
+                    value={f.maturity}
+                    onChange={(e) => set({ maturity: e.target.value })}
+                  />,
+                )}
+              </>
             )}
             <div>
               <Label>{t('savings.form.couponsPerYear')}</Label>
