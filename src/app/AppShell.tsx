@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { haptic } from '../shared/lib/haptic'
 import { AccountForm } from '../features/accounts/AccountForm'
 import { TransactionSheet } from '../features/transactions/TransactionSheet'
+import { DebugOverlay } from '../shared/ui/DebugOverlay'
 import { ToastHost } from '../shared/ui/Toast'
 import { NAV_ITEMS, useTxSheet } from './nav'
 
@@ -126,6 +127,7 @@ export function AppShell() {
       <TransactionSheet />
       <AccountForm />
       <ToastHost />
+      <DebugOverlay />
     </div>
   )
 }

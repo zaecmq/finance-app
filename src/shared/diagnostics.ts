@@ -1,3 +1,4 @@
+import { dlog } from './debug'
 import { toast } from './ui/Toast'
 
 /**
@@ -56,6 +57,7 @@ export function logError(e: unknown, where = 'app'): void {
     /* storage full — still show the toast */
   }
   console.error(`[${where}]`, e)
+  dlog(`ERROR ${entry.msg}`)
   toast(entry.msg.slice(0, 140), 'error')
 }
 

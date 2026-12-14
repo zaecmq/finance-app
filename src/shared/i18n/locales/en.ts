@@ -285,6 +285,7 @@ const en: Messages = {
     copyFailed: 'Could not copy — take a screenshot',
     clear: 'Clear',
     reload: 'Reload',
+    debug: 'On-screen action log',
     reloadHint:
       '“Reload” clears the app cache and restarts it. Your accounts and transactions stay.',
   },

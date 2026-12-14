@@ -6,7 +6,9 @@ import { APP_BUILD, APP_PHASE, APP_VERSION } from '../../shared/config'
 import { db } from '../../shared/db/db'
 import { clearErrors, hardReload, readErrors, type LoggedError } from '../../shared/diagnostics'
 import { isStandalone } from '../../shared/pwa/install'
+import { useDebug } from '../../shared/debug'
 import { PrimaryButton } from '../../shared/ui/Field'
+import { Switch } from '../../shared/ui/Switch'
 import { GlassCard, SectionTitle } from '../../shared/ui/GlassCard'
 import { toast } from '../../shared/ui/Toast'
 
@@ -30,6 +32,8 @@ export function DiagnosticsSection() {
   const { t } = useTranslation()
   const [errors, setErrors] = useState<LoggedError[]>(() => readErrors())
   const [env, setEnv] = useState('')
+  const debugOn = useDebug((s) => s.enabled)
+  const setDebug = useDebug((s) => s.setEnabled)
 
   useEffect(() => {
     void environment().then(setEnv)
@@ -108,6 +112,10 @@ export function DiagnosticsSection() {
           </PrimaryButton>
         </div>
         <p className="text-xs text-muted">{t('diag.reloadHint')}</p>
+        <div className="flex items-center gap-3 border-t border-line pt-3">
+          <p className="min-w-0 flex-1 text-sm">{t('diag.debug')}</p>
+          <Switch checked={debugOn} onChange={setDebug} label={t('diag.debug')} />
+        </div>
       </GlassCard>
     </section>
   )
