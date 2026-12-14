@@ -91,7 +91,15 @@ export function HoldingDetails() {
                 <Stat label={t('savings.d.quantity')}>
                   {h.quantity} {h.symbol.toUpperCase()}
                 </Stat>
-                <Stat label={t('savings.d.invested')}>{m(s.invested)}</Stat>
+                <Stat label={t('savings.d.invested')}>
+                  {m(s.invested)}
+                  <span className="block text-xs font-normal text-muted">
+                    {t('savings.d.avg', { value: formatFloat(h.avgPrice * 100, 'USD', lang, 2) })}
+                    {h.lots && h.lots.length > 1
+                      ? ` · ${t('savings.d.lots', { count: h.lots.length })}`
+                      : ''}
+                  </span>
+                </Stat>
                 <Stat label={t('savings.d.pnl')}>
                   <span className={(s.pnl ?? 0) >= 0 ? 'text-income' : 'text-expense'}>
                     {s.pnl !== undefined

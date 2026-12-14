@@ -5,6 +5,8 @@ import {
   computeCrypto,
   computeDeposit,
   computeEarn,
+  formatQty,
+  summarizeLots,
   upcomingPayouts,
   xirr,
 } from './calc'
@@ -216,5 +218,27 @@ describe('xirr / upcoming', () => {
       d(2027, 6, 1),
       d(2027, 6, 1),
     ])
+  })
+})
+
+describe('crypto purchases', () => {
+  it('averages several purchases', () => {
+    const s = summarizeLots([
+      { qty: '0.01', cost: 600 },
+      { qty: '0.01', cost: 800 },
+    ])
+    expect(s.qty).toBe(0.02)
+    expect(s.cost).toBe(1400)
+    expect(s.avg).toBeCloseTo(70000)
+  })
+  it('ignores empty rows and float noise', () => {
+    expect(
+      summarizeLots([
+        { qty: '', cost: 5 },
+        { qty: '0.1', cost: 10 },
+        { qty: '0.2', cost: 20 },
+      ]).qty,
+    ).toBe(0.3)
+    expect(formatQty(0.1 + 0.2)).toBe('0.3')
   })
 })

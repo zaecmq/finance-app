@@ -1,22 +1,22 @@
 import { addMonths, format } from 'date-fns'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChevronLeft, FileText, Loader2, Search } from 'lucide-react'
+import { ChevronLeft, FileText, Loader2, Plus, Search, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { db } from '../../shared/db/db'
 import { toDateInput } from '../../shared/lib/dates'
-import { parseAmount, toMajor } from '../../shared/lib/money'
+import { intlLocale, parseAmount, toMajor } from '../../shared/lib/money'
 import { Chip, IconBadge, Label, PrimaryButton, TextField } from '../../shared/ui/Field'
 import { Segmented } from '../../shared/ui/Segmented'
 import { Sheet } from '../../shared/ui/Sheet'
 import { Switch } from '../../shared/ui/Switch'
 import { toast } from '../../shared/ui/Toast'
-import { bondCouponDates } from './calc'
+import { bondCouponDates, formatQty, summarizeLots } from './calc'
 import { KIND_META } from './HoldingCard'
-import { searchCoins, type CoinHit } from './hooks'
+import { searchCoins, useCryptoPrices, type CoinHit } from './hooks'
 import { parseDepositText, pdfToText } from './pdfDeposit'
 import { useHoldingSheets } from './store'
-import type { Holding, HoldingDraft, HoldingKind } from './types'
+import type { CryptoLot, Holding, HoldingDraft, HoldingKind } from './types'
 
 const KINDS: HoldingKind[] = ['deposit', 'bond', 'earn', 'crypto']
 const PLATFORMS: Record<HoldingKind, string[]> = {
@@ -63,8 +63,7 @@ interface FormState {
   // crypto
   coinId: string
   symbol: string
-  qty: string
-  avgPrice: string
+  lots: { qty: string; cost: string }[]
 }
 
 function emptyState(kind: HoldingKind): FormState {
@@ -92,8 +91,7 @@ function emptyState(kind: HoldingKind): FormState {
     couponDates: '',
     coinId: '',
     symbol: '',
-    qty: '',
-    avgPrice: '',
+    lots: [{ qty: '', cost: '' }],
   }
 }
 
@@ -140,8 +138,13 @@ function fromHolding(h: Holding): FormState {
     Object.assign(s, {
       coinId: h.coinId,
       symbol: h.symbol,
-      qty: h.quantity,
-      avgPrice: String(h.avgPrice),
+      lots: (h.lots?.length
+        ? h.lots
+        : [{ qty: h.quantity, cost: Number(h.quantity) * h.avgPrice }]
+      ).map((l) => ({
+        qty: l.qty,
+        cost: l.cost ? String(Math.round(l.cost * 100) / 100).replace('.', ',') : '',
+      })),
     })
   }
   return s
@@ -159,7 +162,7 @@ function parseDateList(s: string): number[] | null {
 }
 
 export function HoldingForm() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { formOpen, editId, kind: presetKind, closeForm } = useHoldingSheets()
   const editing = useLiveQuery(() => (editId ? db.holdings.get(editId) : undefined), [editId])
   const [kind, setKind] = useState<HoldingKind | null>(null)
@@ -171,6 +174,8 @@ export function HoldingForm() {
   const [hits, setHits] = useState<CoinHit[]>([])
   const [searching, setSearching] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+  const { prices } = useCryptoPrices(kind === 'crypto' && f.coinId ? [f.coinId] : [])
+  const livePrice = f.coinId ? prices?.[f.coinId] : undefined
 
   useEffect(() => {
     if (!formOpen) return
@@ -338,17 +343,23 @@ export function HoldingForm() {
         taxRate,
       }
     }
-    const qty = numIn(f.qty)
-    const avg = numIn(f.avgPrice || '0')
-    if (!f.coinId || !(qty > 0) || avg < 0) return null
+    const filledLots = f.lots.filter((l) => numIn(l.qty) > 0)
+    if (filledLots.some((l) => !l.cost.trim())) return null
+    const lots: CryptoLot[] = filledLots.map((l) => ({
+      qty: formatQty(numIn(l.qty)),
+      cost: numIn(l.cost),
+    }))
+    const sum = summarizeLots(lots)
+    if (!f.coinId || !(sum.qty > 0) || lots.some((l) => !(l.cost >= 0))) return null
     return {
       ...common,
       kind: 'crypto',
       name: common.name || f.symbol.toUpperCase(),
       coinId: f.coinId,
       symbol: f.symbol,
-      quantity: f.qty.replace(',', '.').trim(),
-      avgPrice: avg,
+      quantity: formatQty(sum.qty),
+      avgPrice: sum.avg,
+      lots,
     }
   }
 
@@ -521,21 +532,92 @@ export function HoldingForm() {
               </div>
             </div>
           )}
-          {row(
-            <TextField
-              label={t('savings.form.quantity')}
-              inputMode="decimal"
-              value={f.qty}
-              onChange={(e) => set({ qty: e.target.value })}
-              placeholder="0.05"
-            />,
-            <TextField
-              label={t('savings.form.avgPrice')}
-              inputMode="decimal"
-              value={f.avgPrice}
-              onChange={(e) => set({ avgPrice: e.target.value })}
-              placeholder="60000"
-            />,
+          {f.coinId && (
+            <div className="flex flex-col gap-2">
+              <Label>{t('savings.form.purchases')}</Label>
+              {f.lots.map((l, i) => {
+                const setLot = (patch: Partial<{ qty: string; cost: string }>) =>
+                  set({ lots: f.lots.map((x, j) => (j === i ? { ...x, ...patch } : x)) })
+                const q = numIn(l.qty)
+                return (
+                  <div key={i} className="rounded-2xl bg-surface-2/40 p-2.5 ring-1 ring-line">
+                    <div className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
+                      <TextField
+                        label={t('savings.form.lotQty', { symbol: f.symbol.toUpperCase() })}
+                        inputMode="decimal"
+                        value={l.qty}
+                        onChange={(e) => setLot({ qty: e.target.value })}
+                        placeholder="0.01"
+                      />
+                      <TextField
+                        label={t('savings.form.lotCost')}
+                        inputMode="decimal"
+                        value={l.cost}
+                        onChange={(e) => setLot({ cost: e.target.value })}
+                        placeholder="600"
+                      />
+                      <button
+                        type="button"
+                        aria-label={t('common.delete')}
+                        disabled={f.lots.length === 1}
+                        onClick={() => set({ lots: f.lots.filter((_, j) => j !== i) })}
+                        className="grid size-12 place-items-center rounded-2xl text-muted hover:bg-surface-2 disabled:opacity-20"
+                      >
+                        <X size={18} />
+                      </button>
+                    </div>
+                    {livePrice !== undefined && q > 0 && !l.cost && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLot({
+                            cost: String(Math.round(q * livePrice * 100) / 100).replace('.', ','),
+                          })
+                        }
+                        className="mt-1.5 px-1 text-xs font-medium text-lavender"
+                      >
+                        {t('savings.form.atCurrentPrice', {
+                          value: Math.round(q * livePrice * 100) / 100,
+                        })}
+                      </button>
+                    )}
+                  </div>
+                )
+              })}
+              <button
+                type="button"
+                onClick={() => set({ lots: [...f.lots, { qty: '', cost: '' }] })}
+                className="flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-dashed border-line text-sm font-medium text-lavender"
+              >
+                <Plus size={16} /> {t('savings.form.addPurchase')}
+              </button>
+              {(() => {
+                const filled = f.lots.filter((l) => numIn(l.qty) > 0)
+                if (!filled.length)
+                  return (
+                    <p className="px-1 text-xs text-muted">{t('savings.form.purchasesHint')}</p>
+                  )
+                if (filled.some((l) => !l.cost.trim()))
+                  return (
+                    <p className="px-1 text-xs text-expense">{t('savings.form.lotsMissingCost')}</p>
+                  )
+                const s = summarizeLots(
+                  filled.map((l) => ({ qty: formatQty(numIn(l.qty)), cost: numIn(l.cost) || 0 })),
+                )
+                const nf = (v: number) =>
+                  v.toLocaleString(intlLocale(i18n.language), { maximumFractionDigits: 2 })
+                return (
+                  <p className="px-1 text-sm text-muted">
+                    {t('savings.form.lotsSummary', {
+                      qty: formatQty(s.qty),
+                      symbol: f.symbol.toUpperCase(),
+                      cost: nf(s.cost),
+                      avg: nf(s.avg),
+                    })}
+                  </p>
+                )
+              })()}
+            </div>
           )}
           {chips(
             t('savings.form.where'),

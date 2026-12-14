@@ -74,8 +74,17 @@ export interface CryptoHolding extends HoldingBase {
   symbol: string
   /** decimal string to keep precision, e.g. "0.01534" */
   quantity: string
-  /** average buy price in USD per coin */
+  /** average buy price in USD per coin (computed from `lots` when they exist) */
   avgPrice: number
+  /** individual purchases: how many coins and how many dollars were paid */
+  lots?: CryptoLot[]
+}
+
+export interface CryptoLot {
+  /** decimal string, e.g. "0.01" */
+  qty: string
+  /** total paid in USD for this purchase */
+  cost: number
 }
 
 export type Holding = DepositHolding | BondHolding | EarnHolding | CryptoHolding

@@ -1,5 +1,12 @@
 import { addDays, addMonths } from 'date-fns'
-import type { BondHolding, CryptoHolding, DepositHolding, EarnHolding, Holding } from './types'
+import type {
+  BondHolding,
+  CryptoHolding,
+  CryptoLot,
+  DepositHolding,
+  EarnHolding,
+  Holding,
+} from './types'
 
 /**
  * All savings maths lives here (pure functions, unit-tested).
@@ -422,4 +429,23 @@ export function xirr(flows: { amount: number; date: number }[]): number | null {
     else lo = mid
   }
   return (lo + hi) / 2
+}
+
+/** Decimal string without float noise: 0.30000000000000004 → "0.3" */
+export function formatQty(n: number): string {
+  return String(Number(n.toFixed(10)))
+}
+
+/** Total coins, total dollars paid and the resulting average price. */
+export function summarizeLots(lots: CryptoLot[]): { qty: number; cost: number; avg: number } {
+  let qty = 0
+  let cost = 0
+  for (const l of lots) {
+    const q = Number(l.qty)
+    if (!(q > 0)) continue
+    qty += q
+    cost += Math.max(0, l.cost || 0)
+  }
+  qty = Number(qty.toFixed(10))
+  return { qty, cost, avg: qty > 0 ? cost / qty : 0 }
 }
