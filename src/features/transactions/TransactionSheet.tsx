@@ -1,0 +1,583 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import {
+  ArrowRight,
+  CalendarDays,
+  Check,
+  ChevronLeft,
+  Hash,
+  PencilLine,
+  Plus,
+  Trash2,
+} from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useAccountSheet, useTxSheet } from '../../app/nav'
+import {
+  useAccounts,
+  useBalances,
+  useCategories,
+  useCategoryName,
+  useTags,
+  useTransactions,
+} from '../../shared/data/hooks'
+import { db } from '../../shared/db/db'
+import { setSetting, useSetting } from '../../shared/db/settings'
+import type { Account, Category, Transaction, TransactionType } from '../../shared/db/types'
+import { composeDate, shortDayLabel, toDateInput } from '../../shared/lib/dates'
+import { decimalsOf, formatMoney, parseAmount, toMajor } from '../../shared/lib/money'
+import { convert, impliedRate, rateOf } from '../../shared/lib/rates'
+import { ConfirmSheet } from '../../shared/ui/Confirm'
+import { Chip, IconBadge, PrimaryButton, TextField } from '../../shared/ui/Field'
+import { Segmented } from '../../shared/ui/Segmented'
+import { Sheet } from '../../shared/ui/Sheet'
+import { toast } from '../../shared/ui/Toast'
+import { createTag } from '../categories/TagForm'
+import { useRates } from '../rates/useRates'
+import { AmountPad, prettyAmount } from './AmountPad'
+
+type View = 'main' | 'category' | 'from' | 'to' | 'tags'
+
+const toInput = (minor: number, cur: string) => String(toMajor(minor, cur)).replace('.', ',')
+
+export function TransactionSheet() {
+  const { t, i18n } = useTranslation()
+  const lang = i18n.language
+  const sheet = useTxSheet()
+  const showAccountSheet = useAccountSheet((s) => s.show)
+  const allAccounts = useAccounts()
+  const accounts = allAccounts.filter((a) => !a.archived)
+  const balances = useBalances(allAccounts, useTransactions())
+  const categories = useCategories()
+  const tags = useTags()
+  const catName = useCategoryName()
+  const { rates } = useRates()
+  const lastAccountId = useSetting('tx.lastAccountId')
+  const editing = useLiveQuery(
+    () => (sheet.editId ? db.transactions.get(sheet.editId) : undefined),
+    [sheet.editId],
+  )
+
+  const [type, setType] = useState<TransactionType>('expense')
+  const [amount, setAmount] = useState('')
+  const [toAmount, setToAmount] = useState('')
+  const [active, setActive] = useState<'amount' | 'toAmount'>('amount')
+  const [accountId, setAccountId] = useState<string>('')
+  const [toAccountId, setToAccountId] = useState<string>('')
+  const [day, setDay] = useState(() => toDateInput(Date.now()))
+  const [note, setNote] = useState('')
+  const [noteOpen, setNoteOpen] = useState(false)
+  const [tagIds, setTagIds] = useState<string[]>([])
+  const [categoryId, setCategoryId] = useState<string | undefined>()
+  const [view, setView] = useState<View>('main')
+  const [parentView, setParentView] = useState<string | null>(null)
+  const [newTag, setNewTag] = useState('')
+  const [confirmDelete, setConfirmDelete] = useState(false)
+
+  const byId = useMemo(() => new Map(allAccounts.map((a) => [a.id, a])), [allAccounts])
+
+  // initialise when opening
+  useEffect(() => {
+    if (!sheet.open) return
+    setView('main')
+    setParentView(null)
+    setActive('amount')
+    setConfirmDelete(false)
+    if (sheet.editId) {
+      if (!editing) return
+      setType(editing.type)
+      setAmount(toInput(editing.amount, editing.currency))
+      setAccountId(editing.accountId)
+      setToAccountId(editing.toAccountId ?? '')
+      const toCur = editing.toAccountId ? byId.get(editing.toAccountId)?.currency : undefined
+      setToAmount(editing.toAmount !== undefined && toCur ? toInput(editing.toAmount, toCur) : '')
+      setDay(toDateInput(editing.date))
+      setNote(editing.note)
+      setNoteOpen(!!editing.note)
+      setTagIds(editing.tagIds)
+      setCategoryId(editing.categoryId)
+      return
+    }
+    const first =
+      (sheet.accountId && byId.get(sheet.accountId)?.id) ||
+      (lastAccountId && accounts.find((a) => a.id === lastAccountId)?.id) ||
+      accounts[0]?.id ||
+      ''
+    setType(sheet.type)
+    setAmount('')
+    setToAmount('')
+    setAccountId(first)
+    setToAccountId(accounts.find((a) => a.id !== first)?.id ?? '')
+    setDay(toDateInput(Date.now()))
+    setNote('')
+    setNoteOpen(false)
+    setTagIds([])
+    setCategoryId(undefined)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run on open / when the record loads
+  }, [sheet.open, sheet.editId, editing?.id])
+
+  const account = byId.get(accountId)
+  const toAccount = byId.get(toAccountId)
+  const currency = account?.currency ?? 'UAH'
+  const toCurrency = toAccount?.currency ?? currency
+  const isTransfer = type === 'transfer'
+  const cross = isTransfer && !!toAccount && toCurrency !== currency
+
+  const amountMinor = parseAmount(amount || '0', currency) ?? 0
+  const suggestedTo = cross ? convert(amountMinor, currency, toCurrency, rates) : null
+  const toAmountMinor = cross
+    ? toAmount
+      ? (parseAmount(toAmount, toCurrency) ?? 0)
+      : (suggestedTo ?? 0)
+    : undefined
+
+  const kind = type === 'income' ? 'income' : 'expense'
+  const topCats = categories.filter((c) => c.kind === kind && !c.parentId)
+  const childrenOf = (id: string) => categories.filter((c) => c.parentId === id)
+  const category = categoryId ? categories.find((c) => c.id === categoryId) : undefined
+
+  const canContinue =
+    !!account &&
+    amountMinor > 0 &&
+    (!isTransfer ||
+      (!!toAccount && toAccountId !== accountId && (!cross || (toAmountMinor ?? 0) > 0)))
+
+  const changeType = (tp: TransactionType) => {
+    setType(tp)
+    if (category && category.kind !== (tp === 'income' ? 'income' : 'expense'))
+      setCategoryId(undefined)
+    if (tp === 'transfer' && (!toAccountId || toAccountId === accountId))
+      setToAccountId(accounts.find((a) => a.id !== accountId)?.id ?? '')
+    setActive('amount')
+  }
+
+  const save = async (catOverride?: string | null) => {
+    if (!canContinue || !account) return
+    const cat = catOverride === undefined ? categoryId : (catOverride ?? undefined)
+    const fxRate =
+      currency === 'UAH'
+        ? undefined
+        : editing && editing.currency === currency && editing.fxRate
+          ? editing.fxRate
+          : rateOf(currency, rates)
+    const data: Omit<Transaction, 'id' | 'createdAt' | 'updatedAt'> = {
+      type,
+      accountId,
+      toAccountId: isTransfer ? toAccountId : undefined,
+      amount: amountMinor,
+      currency,
+      toAmount: cross ? toAmountMinor : undefined,
+      fxRate,
+      categoryId: isTransfer ? undefined : cat,
+      tagIds,
+      note: note.trim(),
+      date: composeDate(day, editing?.date),
+      source: editing?.source ?? 'manual',
+    }
+    if (editing) await db.transactions.update(editing.id, data)
+    else await db.transactions.add(data as Transaction)
+    void setSetting('tx.lastAccountId', accountId)
+    toast(editing ? t('common.saved') : t('tx.added'))
+    sheet.hide()
+  }
+
+  const remove = async () => {
+    if (!editing) return
+    await db.transactions.update(editing.id, { deletedAt: Date.now() })
+    setConfirmDelete(false)
+    toast(t('tx.deleted'))
+    sheet.hide()
+  }
+
+  const pickCategory = (c: Category | null) => {
+    if (!c) {
+      setCategoryId(undefined)
+      if (editing) setView('main')
+      else void save(null)
+      return
+    }
+    if (!parentView && childrenOf(c.id).length > 0) {
+      setParentView(c.id)
+      return
+    }
+    setCategoryId(c.id)
+    if (editing) {
+      setParentView(null)
+      setView('main')
+    } else void save(c.id)
+  }
+
+  const title =
+    view === 'category'
+      ? t('tx.chooseCategory')
+      : view === 'from'
+        ? isTransfer
+          ? t('tx.fromAccount')
+          : t('tx.account')
+        : view === 'to'
+          ? t('tx.toAccount')
+          : view === 'tags'
+            ? t('tags.title')
+            : editing
+              ? t('tx.edit')
+              : t(`tx.new.${type}`)
+
+  const back =
+    view !== 'main' ? (
+      <button
+        type="button"
+        aria-label={t('common.back')}
+        onClick={() => (parentView ? setParentView(null) : setView('main'))}
+        className="-ml-2 grid size-10 place-items-center rounded-full hover:bg-surface-2"
+      >
+        <ChevronLeft size={22} />
+      </button>
+    ) : undefined
+
+  const accountChip = (a: Account | undefined, onClick: () => void, label?: string) => (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex min-h-12 min-w-0 flex-1 items-center gap-2.5 rounded-2xl bg-surface-2/70 px-3 py-2 text-left ring-1 ring-line hover:bg-surface-2"
+    >
+      {a ? <IconBadge icon={a.icon} color={a.color} size={32} /> : null}
+      <span className="min-w-0">
+        {label && <span className="block text-[11px] text-muted">{label}</span>}
+        <span className="block truncate text-sm font-medium">
+          {a?.name ?? t('tx.chooseAccount')}
+        </span>
+      </span>
+    </button>
+  )
+
+  const amountBox = (
+    which: 'amount' | 'toAmount',
+    value: string,
+    cur: string,
+    label?: string,
+    placeholder?: string,
+  ) => {
+    const isActive = active === which
+    const color = isTransfer ? 'text-text' : type === 'income' ? 'text-income' : 'text-expense'
+    return (
+      <button
+        type="button"
+        onClick={() => setActive(which)}
+        className={`w-full rounded-2xl px-3 py-2 text-center transition-colors ${
+          cross ? (isActive ? 'bg-accent/15 ring-1 ring-accent/50' : 'ring-1 ring-line') : ''
+        }`}
+      >
+        {label && <span className="block text-xs text-muted">{label}</span>}
+        <span
+          className={`tabular block truncate font-bold tracking-tight ${cross ? 'text-3xl' : 'text-5xl'} ${value ? color : 'text-muted/60'}`}
+        >
+          {value ? prettyAmount(value) : (placeholder ?? '0')}
+          <span className="ml-2 text-[0.55em] font-semibold text-muted">{cur}</span>
+        </span>
+      </button>
+    )
+  }
+
+  // ---------- sub views ----------
+  const accountList = (onPick: (id: string) => void, exclude?: string) => (
+    <div className="flex flex-col gap-1">
+      {accounts
+        .filter((a) => a.id !== exclude)
+        .map((a) => (
+          <button
+            key={a.id}
+            type="button"
+            onClick={() => {
+              onPick(a.id)
+              setView('main')
+            }}
+            className="flex min-h-14 items-center gap-3 rounded-2xl px-2 py-2 text-left hover:bg-surface-2/60"
+          >
+            <IconBadge icon={a.icon} color={a.color} size={40} />
+            <span className="min-w-0 flex-1 truncate font-medium">{a.name}</span>
+            <span className="tabular text-sm text-muted">
+              {formatMoney(balances.get(a.id) ?? 0, a.currency, { lang })}
+            </span>
+          </button>
+        ))}
+      <button
+        type="button"
+        onClick={() => showAccountSheet()}
+        className="flex min-h-12 items-center gap-3 rounded-2xl px-2 text-left font-medium text-lavender hover:bg-surface-2/60"
+      >
+        <span className="grid size-10 place-items-center rounded-2xl bg-accent/15">
+          <Plus size={20} />
+        </span>
+        {t('accounts.new')}
+      </button>
+    </div>
+  )
+
+  const categoryGrid = () => {
+    const list = parentView ? childrenOf(parentView) : topCats
+    const parent = parentView ? categories.find((c) => c.id === parentView) : undefined
+    const cell = (
+      c: Category | null,
+      label: string,
+      icon: string,
+      color: string,
+      selected: boolean,
+    ) => (
+      <button
+        key={c?.id ?? label}
+        type="button"
+        onClick={() => pickCategory(c)}
+        className={`flex flex-col items-center gap-1.5 rounded-2xl px-1 py-2.5 transition-colors hover:bg-surface-2/60 ${
+          selected ? 'bg-accent/15 ring-1 ring-accent/50' : ''
+        }`}
+      >
+        <IconBadge icon={icon} color={color} size={48} />
+        <span className="line-clamp-2 text-center text-[12px] leading-tight font-medium">
+          {label}
+        </span>
+      </button>
+    )
+    return (
+      <div className="grid grid-cols-4 gap-1">
+        {parent &&
+          cell(
+            parent,
+            t('tx.wholeCategory', { name: catName(parent) }),
+            parent.icon,
+            parent.color,
+            categoryId === parent.id,
+          )}
+        {list.map((c) =>
+          cell(
+            c,
+            catName(c),
+            c.icon,
+            c.color,
+            categoryId === c.id || (!parentView && !!category && category.parentId === c.id),
+          ),
+        )}
+        {!parentView && cell(null, t('tx.noCategory'), 'circle-ellipsis', '#94A3B8', false)}
+      </div>
+    )
+  }
+
+  const tagsView = () => (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap gap-2">
+        {tags.map((tg) => (
+          <Chip
+            key={tg.id}
+            color={tg.color}
+            active={tagIds.includes(tg.id)}
+            onClick={() =>
+              setTagIds((ids) =>
+                ids.includes(tg.id) ? ids.filter((i) => i !== tg.id) : [...ids, tg.id],
+              )
+            }
+          >
+            #{tg.name}
+          </Chip>
+        ))}
+        {tags.length === 0 && <p className="text-sm text-muted">{t('tags.empty')}</p>}
+      </div>
+      <form
+        className="flex gap-2"
+        onSubmit={async (e) => {
+          e.preventDefault()
+          if (!newTag.trim()) return
+          const id = await createTag(newTag)
+          setTagIds((ids) => [...ids, id])
+          setNewTag('')
+        }}
+      >
+        <div className="flex-1">
+          <TextField
+            value={newTag}
+            onChange={(e) => setNewTag(e.target.value)}
+            placeholder={t('tags.placeholder')}
+            maxLength={24}
+          />
+        </div>
+        <button
+          type="submit"
+          aria-label={t('tags.new')}
+          className="grid size-12 place-items-center rounded-2xl bg-accent text-accent-contrast disabled:opacity-40"
+          disabled={!newTag.trim()}
+        >
+          <Plus size={20} />
+        </button>
+      </form>
+      <PrimaryButton onClick={() => setView('main')}>
+        <Check size={18} />
+        {t('common.done')}
+      </PrimaryButton>
+    </div>
+  )
+
+  // ---------- main view ----------
+  const mainView = () => {
+    if (accounts.length === 0 && !editing) {
+      return (
+        <div className="flex flex-col items-center gap-4 py-6 text-center">
+          <p className="text-muted">{t('tx.needAccount')}</p>
+          <PrimaryButton onClick={() => showAccountSheet()}>
+            <Plus size={20} />
+            {t('accounts.new')}
+          </PrimaryButton>
+        </div>
+      )
+    }
+    const rate =
+      cross && amountMinor > 0 && (toAmountMinor ?? 0) > 0
+        ? impliedRate(amountMinor, currency, toAmountMinor!, toCurrency)
+        : 0
+    const selectedTags = tags.filter((tg) => tagIds.includes(tg.id))
+    return (
+      <div className="flex flex-col gap-3">
+        <Segmented<TransactionType>
+          ariaLabel={t('tx.type')}
+          value={type}
+          onChange={changeType}
+          size="sm"
+          options={[
+            { value: 'expense', label: t('actions.expense') },
+            { value: 'income', label: t('actions.income') },
+            { value: 'transfer', label: t('actions.transfer') },
+          ]}
+        />
+
+        {cross ? (
+          <div className="flex flex-col gap-2">
+            {amountBox('amount', amount, currency, t('tx.give'))}
+            {amountBox(
+              'toAmount',
+              toAmount,
+              toCurrency,
+              t('tx.receive'),
+              suggestedTo !== null ? prettyAmount(toInput(suggestedTo, toCurrency)) : '0',
+            )}
+            {rate > 0 && (
+              <p className="tabular text-center text-xs text-muted">
+                1 {rate >= 1 ? currency : toCurrency} ={' '}
+                {(rate >= 1 ? rate : 1 / rate).toLocaleString(lang, { maximumFractionDigits: 4 })}{' '}
+                {rate >= 1 ? toCurrency : currency}
+              </p>
+            )}
+          </div>
+        ) : (
+          <div className="py-2">{amountBox('amount', amount, currency)}</div>
+        )}
+
+        {isTransfer ? (
+          <div className="flex items-center gap-2">
+            {accountChip(account, () => setView('from'), t('tx.from'))}
+            <ArrowRight size={18} className="shrink-0 text-muted" aria-hidden />
+            {accountChip(toAccount, () => setView('to'), t('tx.to'))}
+          </div>
+        ) : (
+          <div className="flex gap-2">
+            {accountChip(account, () => setView('from'), t('tx.account'))}
+            {editing && (
+              <button
+                type="button"
+                onClick={() => setView('category')}
+                className="flex min-h-12 min-w-0 flex-1 items-center gap-2.5 rounded-2xl bg-surface-2/70 px-3 py-2 text-left ring-1 ring-line hover:bg-surface-2"
+              >
+                <IconBadge
+                  icon={category?.icon ?? 'circle-ellipsis'}
+                  color={category?.color ?? '#94A3B8'}
+                  size={32}
+                />
+                <span className="min-w-0">
+                  <span className="block text-[11px] text-muted">{t('tx.category')}</span>
+                  <span className="block truncate text-sm font-medium">{catName(category)}</span>
+                </span>
+              </button>
+            )}
+          </div>
+        )}
+
+        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+          <label className="relative">
+            <Chip>
+              <CalendarDays size={16} aria-hidden />
+              {shortDayLabel(composeDate(day), lang, {
+                today: t('dates.today'),
+                yesterday: t('dates.yesterday'),
+              })}
+            </Chip>
+            <input
+              type="date"
+              aria-label={t('tx.date')}
+              value={day}
+              onChange={(e) => e.target.value && setDay(e.target.value)}
+              className="absolute inset-0 cursor-pointer opacity-0"
+            />
+          </label>
+          <Chip active={noteOpen || !!note} onClick={() => setNoteOpen((v) => !v)}>
+            <PencilLine size={16} aria-hidden />
+            {t('tx.note')}
+          </Chip>
+          <Chip active={selectedTags.length > 0} onClick={() => setView('tags')}>
+            <Hash size={16} aria-hidden />
+            {selectedTags.length ? selectedTags.map((tg) => tg.name).join(', ') : t('tags.title')}
+          </Chip>
+        </div>
+
+        {(noteOpen || note) && (
+          <TextField
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder={t('tx.notePlaceholder')}
+            maxLength={140}
+          />
+        )}
+
+        <AmountPad
+          value={active === 'amount' ? amount : toAmount}
+          onChange={active === 'amount' ? setAmount : setToAmount}
+          decimals={decimalsOf(active === 'amount' ? currency : toCurrency)}
+          enabled={sheet.open && view === 'main'}
+        />
+
+        {isTransfer || editing ? (
+          <PrimaryButton disabled={!canContinue} onClick={() => void save()}>
+            <Check size={18} />
+            {t('common.save')}
+          </PrimaryButton>
+        ) : (
+          <PrimaryButton disabled={!canContinue} onClick={() => setView('category')}>
+            {t('tx.next')}
+            <ArrowRight size={18} />
+          </PrimaryButton>
+        )}
+
+        {editing && (
+          <PrimaryButton tone="danger" onClick={() => setConfirmDelete(true)}>
+            <Trash2 size={18} />
+            {t('common.delete')}
+          </PrimaryButton>
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <>
+      <Sheet open={sheet.open} onClose={sheet.hide} title={title} leading={back}>
+        {view === 'main' && mainView()}
+        {view === 'category' && categoryGrid()}
+        {view === 'from' && accountList(setAccountId)}
+        {view === 'to' && accountList(setToAccountId, accountId)}
+        {view === 'tags' && tagsView()}
+      </Sheet>
+      <ConfirmSheet
+        open={confirmDelete}
+        title={t('tx.deleteTitle')}
+        confirmLabel={t('common.delete')}
+        danger
+        onConfirm={() => void remove()}
+        onClose={() => setConfirmDelete(false)}
+      />
+    </>
+  )
+}

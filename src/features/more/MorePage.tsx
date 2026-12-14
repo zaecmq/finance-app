@@ -1,4 +1,21 @@
-import { CheckCircle2, Download, Info, Languages, Palette, ShieldCheck } from 'lucide-react'
+import {
+  CalendarClock,
+  CheckCircle2,
+  Download,
+  Info,
+  Languages,
+  Minus,
+  Palette,
+  Plus,
+  ShieldCheck,
+  Shapes,
+  WalletCards,
+} from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { setSetting, useSetting } from '../../shared/db/settings'
+import { ListRow } from '../../shared/ui/Field'
+import { DataSection } from '../backup/DataSection'
+import { RatesSection } from '../rates/RatesSection'
 import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -47,6 +64,15 @@ export function MorePage() {
   const [persist, requestPersist] = usePersistState()
   const { canInstall, install } = useInstallPrompt()
   const installed = isStandalone()
+  const navigate = useNavigate()
+  const startDay = useSetting('period.startDay')
+  const stepDay = (d: number) =>
+    void setSetting('period.startDay', Math.min(28, Math.max(1, startDay + d)))
+  const navIcon = (Icon: LucideIcon) => (
+    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent/15 text-lavender">
+      <Icon size={19} aria-hidden />
+    </span>
+  )
 
   const persistHint =
     persist === 'persisted'
@@ -57,7 +83,57 @@ export function MorePage() {
 
   return (
     <Page title={t('more.title')}>
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
+        <section>
+          <SectionTitle>{t('more.finance')}</SectionTitle>
+          <GlassCard padded={false} className="p-2">
+            <ListRow
+              icon={navIcon(WalletCards)}
+              title={t('accounts.title')}
+              subtitle={t('more.accountsHint')}
+              onClick={() => navigate('/accounts')}
+            />
+            <ListRow
+              icon={navIcon(Shapes)}
+              title={t('categories.title')}
+              subtitle={t('more.categoriesHint')}
+              onClick={() => navigate('/categories')}
+            />
+            <div className="flex min-h-14 items-center gap-3 px-2 py-2">
+              {navIcon(CalendarClock)}
+              <div className="min-w-0 flex-1">
+                <p className="font-medium">{t('more.periodStart')}</p>
+                <p className="text-sm text-muted">{t('more.periodHint')}</p>
+              </div>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  aria-label="-1"
+                  onClick={() => stepDay(-1)}
+                  className="grid size-10 place-items-center rounded-full bg-surface-2 ring-1 ring-line disabled:opacity-30"
+                  disabled={startDay <= 1}
+                >
+                  <Minus size={16} />
+                </button>
+                <span className="tabular w-8 text-center font-semibold">{startDay}</span>
+                <button
+                  type="button"
+                  aria-label="+1"
+                  onClick={() => stepDay(1)}
+                  className="grid size-10 place-items-center rounded-full bg-surface-2 ring-1 ring-line disabled:opacity-30"
+                  disabled={startDay >= 28}
+                >
+                  <Plus size={16} />
+                </button>
+              </div>
+            </div>
+          </GlassCard>
+        </section>
+
+        <RatesSection />
+
+        <DataSection />
+
         <section>
           <SectionTitle>{t('more.appearance')}</SectionTitle>
           <GlassCard className="flex flex-col gap-3">

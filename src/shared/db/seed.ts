@@ -1,0 +1,55 @@
+import type { Category, CategoryKind } from './types'
+import type { FinanceDB } from './db'
+
+interface SeedCategory {
+  key: string
+  kind: CategoryKind
+  icon: string
+  color: string
+}
+
+/** Built-in categories created on first launch. Names come from translations (categories.<key>). */
+export const DEFAULT_CATEGORIES: SeedCategory[] = [
+  { key: 'groceries', kind: 'expense', icon: 'shopping-cart', color: '#22C55E' },
+  { key: 'cafe', kind: 'expense', icon: 'coffee', color: '#F59E0B' },
+  { key: 'transport', kind: 'expense', icon: 'bus', color: '#3B82F6' },
+  { key: 'rent', kind: 'expense', icon: 'house', color: '#8B5CF6' },
+  { key: 'utilities', kind: 'expense', icon: 'zap', color: '#EAB308' },
+  { key: 'mobile', kind: 'expense', icon: 'smartphone', color: '#06B6D4' },
+  { key: 'subscriptions', kind: 'expense', icon: 'repeat', color: '#6366F1' },
+  { key: 'health', kind: 'expense', icon: 'heart-pulse', color: '#EF4444' },
+  { key: 'clothes', kind: 'expense', icon: 'shirt', color: '#EC4899' },
+  { key: 'entertainment', kind: 'expense', icon: 'gamepad', color: '#D946EF' },
+  { key: 'gifts', kind: 'expense', icon: 'gift', color: '#F97316' },
+  { key: 'education', kind: 'expense', icon: 'graduation-cap', color: '#14B8A6' },
+  { key: 'tech', kind: 'expense', icon: 'laptop', color: '#A78BFA' },
+  { key: 'other', kind: 'expense', icon: 'circle-ellipsis', color: '#94A3B8' },
+  { key: 'salary', kind: 'income', icon: 'briefcase', color: '#22C55E' },
+  { key: 'side_job', kind: 'income', icon: 'hammer', color: '#14B8A6' },
+  { key: 'trading', kind: 'income', icon: 'trending-up', color: '#8B5CF6' },
+  { key: 'interest', kind: 'income', icon: 'percent', color: '#06B6D4' },
+  { key: 'cashback', kind: 'income', icon: 'badge-percent', color: '#F59E0B' },
+  { key: 'gift_income', kind: 'income', icon: 'gift', color: '#EC4899' },
+]
+
+const SEED_FLAG = 'seed.categories.v1'
+
+/** Creates the default categories once per database (also after "clear all"). */
+export async function ensureSeed(db: FinanceDB, names: (key: string) => string): Promise<void> {
+  await db.transaction('rw', db.categories, db.settings, async () => {
+    if (await db.settings.get(SEED_FLAG)) return
+    const rows = DEFAULT_CATEGORIES.map(
+      (c, i) =>
+        ({
+          name: names(c.key),
+          builtinKey: c.key,
+          kind: c.kind,
+          icon: c.icon,
+          color: c.color,
+          order: i,
+        }) as Category,
+    )
+    await db.categories.bulkAdd(rows)
+    await db.settings.put({ key: SEED_FLAG, value: true, updatedAt: Date.now() })
+  })
+}

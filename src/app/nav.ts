@@ -16,17 +16,39 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/more', labelKey: 'nav.more', icon: Ellipsis },
 ]
 
-/** Global "add transaction" sheet, opened from the + button or the round actions. */
-interface AddSheetState {
+/** Global transaction sheet: add (optionally with a type/account) or edit an existing one. */
+interface TxSheetState {
   open: boolean
-  type: TransactionType | null
-  show: (type?: TransactionType) => void
+  type: TransactionType
+  editId: string | null
+  accountId: string | null
+  show: (type?: TransactionType, accountId?: string) => void
+  edit: (id: string) => void
   hide: () => void
 }
 
-export const useAddSheet = create<AddSheetState>((set) => ({
+export const useTxSheet = create<TxSheetState>((set) => ({
   open: false,
-  type: null,
-  show: (type) => set({ open: true, type: type ?? null }),
+  type: 'expense',
+  editId: null,
+  accountId: null,
+  show: (type = 'expense', accountId) =>
+    set({ open: true, type, editId: null, accountId: accountId ?? null }),
+  edit: (id) => set({ open: true, editId: id }),
+  hide: () => set({ open: false }),
+}))
+
+/** Global account sheet: create (editId = null) or edit. */
+interface AccountSheetState {
+  open: boolean
+  editId: string | null
+  show: (editId?: string) => void
+  hide: () => void
+}
+
+export const useAccountSheet = create<AccountSheetState>((set) => ({
+  open: false,
+  editId: null,
+  show: (editId) => set({ open: true, editId: editId ?? null }),
   hide: () => set({ open: false }),
 }))

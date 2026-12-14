@@ -3,8 +3,10 @@ import { Plus } from 'lucide-react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { haptic } from '../shared/lib/haptic'
-import { AddSheet } from './AddSheet'
-import { NAV_ITEMS, useAddSheet } from './nav'
+import { AccountForm } from '../features/accounts/AccountForm'
+import { TransactionSheet } from '../features/transactions/TransactionSheet'
+import { ToastHost } from '../shared/ui/Toast'
+import { NAV_ITEMS, useTxSheet } from './nav'
 
 function Logo() {
   return <img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" className="size-9 rounded-xl" />
@@ -13,9 +15,9 @@ function Logo() {
 /** Sidebar on desktop, glass tab bar + floating "+" on phones. */
 export function AppShell() {
   const { t } = useTranslation()
-  const showAdd = useAddSheet((s) => s.show)
+  const showAdd = useTxSheet((s) => s.show)
   const { pathname } = useLocation()
-  const showFab = pathname !== '/more'
+  const showFab = !['/more', '/accounts', '/categories'].includes(pathname)
 
   return (
     <div className="relative min-h-dvh">
@@ -121,7 +123,9 @@ export function AppShell() {
         </div>
       </nav>
 
-      <AddSheet />
+      <TransactionSheet />
+      <AccountForm />
+      <ToastHost />
     </div>
   )
 }

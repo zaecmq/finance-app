@@ -9,10 +9,12 @@ interface Props {
   onClose: () => void
   title: string
   children: ReactNode
+  /** optional element left of the title (e.g. back button) */
+  leading?: ReactNode
 }
 
 /** Bottom sheet on phones, centred dialog on wide screens. */
-export function Sheet({ open, onClose, title, children }: Props) {
+export function Sheet({ open, onClose, title, children, leading }: Props) {
   const { t } = useTranslation()
 
   useEffect(() => {
@@ -37,7 +39,7 @@ export function Sheet({ open, onClose, title, children }: Props) {
             role="dialog"
             aria-modal="true"
             aria-label={title}
-            className="glass-bar relative w-full max-w-lg rounded-t-[28px] p-5 pb-[calc(env(safe-area-inset-bottom)+24px)] sm:rounded-[28px] sm:pb-6"
+            className="glass-bar relative max-h-[92dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-[28px] p-5 pb-[calc(env(safe-area-inset-bottom)+24px)] sm:rounded-[28px] sm:pb-6"
             initial={{ y: 40, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 40, opacity: 0 }}
@@ -45,7 +47,10 @@ export function Sheet({ open, onClose, title, children }: Props) {
           >
             <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-muted/40 sm:hidden" />
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-semibold">{title}</h2>
+              <div className="flex min-w-0 items-center gap-1">
+                {leading}
+                <h2 className="truncate text-lg font-semibold">{title}</h2>
+              </div>
               <button
                 type="button"
                 onClick={onClose}

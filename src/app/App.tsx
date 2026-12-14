@@ -1,4 +1,6 @@
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { AccountsPage } from '../features/accounts/AccountsPage'
+import { CategoriesPage } from '../features/categories/CategoriesPage'
 import { AnalyticsPage } from '../features/analytics/AnalyticsPage'
 import { HomePage } from '../features/home/HomePage'
 import { MorePage } from '../features/more/MorePage'
@@ -19,6 +21,8 @@ export function App() {
           <Route path="savings" element={<SavingsPage />} />
           <Route path="analytics" element={<AnalyticsPage />} />
           <Route path="more" element={<MorePage />} />
+          <Route path="accounts" element={<AccountsPage />} />
+          <Route path="categories" element={<CategoriesPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

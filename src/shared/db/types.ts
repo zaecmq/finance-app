@@ -42,7 +42,11 @@ export interface Transaction extends BaseEntity {
   currency: string
   /** for transfers with conversion: amount received, in the target account currency */
   toAmount?: number
-  /** snapshot of the exchange rate at the moment of the operation */
+  /**
+   * Snapshot of the exchange rate at the moment of the operation:
+   * how many UAH one unit of `currency` cost. Undefined for UAH.
+   * Reports use it so that history does not "float" when rates change.
+   */
   fxRate?: number
   categoryId?: string
   tagIds: string[]
@@ -82,8 +86,8 @@ export interface SettingRow {
 }
 
 export interface RateCacheRow {
-  /** e.g. "nbu:USD" or "mono:USD/UAH" */
+  /** e.g. "snapshot:nbu" */
   key: string
-  rate: number
+  data: unknown
   fetchedAt: number
 }

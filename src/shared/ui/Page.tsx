@@ -1,10 +1,24 @@
 import { motion } from 'motion/react'
-import type { LucideIcon } from 'lucide-react'
+import { ChevronLeft, type LucideIcon } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { GlassCard } from './GlassCard'
 
-export function Page({ title, children }: { title?: string; children: ReactNode }) {
+export function Page({
+  title,
+  children,
+  back,
+  action,
+}: {
+  title?: string
+  children: ReactNode
+  /** show a back arrow (goes to this route) */
+  back?: string
+  action?: ReactNode
+}) {
+  const navigate = useNavigate()
+  const { t } = useTranslation()
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
@@ -13,7 +27,22 @@ export function Page({ title, children }: { title?: string; children: ReactNode 
       className="mx-auto w-full max-w-6xl px-4 pt-6 sm:px-6 lg:px-10 lg:pt-10"
     >
       {title && (
-        <h1 className="mb-5 text-[28px] font-bold tracking-tight lg:text-[32px]">{title}</h1>
+        <div className="mb-5 flex items-center gap-2">
+          {back && (
+            <button
+              type="button"
+              aria-label={t('common.back')}
+              onClick={() => navigate(back)}
+              className="-ml-2 grid size-11 place-items-center rounded-full hover:bg-surface-2"
+            >
+              <ChevronLeft size={26} aria-hidden />
+            </button>
+          )}
+          <h1 className="min-w-0 flex-1 truncate text-[28px] font-bold tracking-tight lg:text-[32px]">
+            {title}
+          </h1>
+          {action}
+        </div>
       )}
       {children}
     </motion.div>
