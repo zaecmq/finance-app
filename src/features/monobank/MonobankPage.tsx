@@ -218,7 +218,10 @@ function Connected({ client }: { client: MonoClientCache }) {
       let accountId = c
       if (c === 'new') {
         accountId = await db.accounts.add({
-          name: it.kind === 'jar' ? it.title : `Mono ${itemName(it).split(' · ')[0].toLowerCase()}`,
+          name:
+            it.kind === 'jar'
+              ? it.title
+              : `Mono ${itemName(it).split(' · ')[0].toLowerCase()}${it.currency !== 'UAH' ? ` ${it.currency}` : ''}`,
           type: it.kind === 'jar' ? 'bank_jar' : 'bank_card',
           currency: it.currency,
           bank: 'monobank',
@@ -245,7 +248,7 @@ function Connected({ client }: { client: MonoClientCache }) {
     }
     await saveLinks(next)
     toast(t('mono.saved'))
-    void runSync({ force: true })
+    void runSync({ force: true, full: true })
   }
 
   const disconnect = async () => {

@@ -174,23 +174,20 @@ function windows(monoId: string, from: number, to: number): Job[] {
 }
 
 /** Fetch everything new for the linked cards and jars. */
-export async function runSync(opts: { force?: boolean } = {}): Promise<void> {
+export async function runSync(opts: { force?: boolean; full?: boolean } = {}): Promise<void> {
   const state = useMonoSync.getState()
   if (state.running) return
   const token = await readSecret('mono.token')
   const links = await getSetting('mono.links')
   if (!token || Object.keys(links).length === 0) return
   if (!opts.force && state.finishedAt && Date.now() - state.finishedAt < 5 * 60_000) return
+  if (!opts.force && Date.now() < autoHeldUntil) return
 
-  const now = Date.now()
-  const jobs: Job[] = []
-  // re-read the last hour too: holds may get their final amount
-  for (const [monoId, link] of Object.entries(links))
-    jobs.push(...windows(monoId, Math.max(0, link.syncedTo - 3_600_000), now))
   useMonoSync.setState({
     running: true,
+    current: undefined,
     done: 0,
-    total: jobs.length,
+    total: opts.full ? Object.keys(links).length : 1,
     added: 0,
     matched: 0,
     transfers: 0,
@@ -198,6 +195,41 @@ export async function runSync(opts: { force?: boolean } = {}): Promise<void> {
   })
 
   try {
+    const now = Date.now()
+    const jobs: Job[] = []
+    // re-read the last hour too: holds may get their final amount
+    const fetchAll = (monoId: string, link: MonoLink) =>
+      jobs.push(...windows(monoId, Math.max(0, link.syncedTo - 3_600_000), now))
+
+    if (opts.full) {
+      for (const [monoId, link] of Object.entries(links)) fetchAll(monoId, link)
+    } else {
+      // one request for all balances; a statement only where the balance moved
+      // (the bank allows 1 request per minute, so this saves minutes on every opening)
+      const client = await loadClient(token)
+      useMonoSync.setState({ done: 1 })
+      const next = { ...links }
+      for (const [monoId, link] of Object.entries(links)) {
+        const item = client.items.find((i) => i.id === monoId)
+        if (!item) continue
+        const historyMissing = link.syncedTo < (link.bankBalanceAt ?? 0) - 3_600_000
+        if (item.balance !== link.bankBalance || historyMissing) {
+          next[monoId] = { ...link, creditLimit: item.creditLimit }
+          if (!historyMissing) {
+            next[monoId].bankBalance = item.balance
+            next[monoId].bankBalanceAt = client.fetchedAt
+          }
+          fetchAll(monoId, link)
+        } else {
+          next[monoId] = { ...link, syncedTo: client.fetchedAt, bankBalanceAt: client.fetchedAt }
+        }
+      }
+      await setSetting('mono.links', next)
+      for (const l of Object.values(next))
+        if (l.bankBalance !== undefined) await align(l.accountId, l.bankBalance)
+      useMonoSync.setState({ total: 1 + jobs.length })
+    }
+
     while (jobs.length) {
       const job = jobs[0]
       const link = (await getSetting('mono.links'))[job.monoId]
@@ -251,8 +283,12 @@ export async function runSync(opts: { force?: boolean } = {}): Promise<void> {
   }
 }
 
-/** Link cards / jars to app accounts and start importing from `from`. */
+let autoHeldUntil = 0
+
+/** Link cards / jars to app accounts (the caller starts the full import right after). */
 export async function saveLinks(links: Record<string, MonoLink>) {
+  // the automatic check would otherwise start first and cost an extra minute
+  autoHeldUntil = Date.now() + 15_000
   await setSetting('mono.links', links)
   for (const l of Object.values(links))
     if (l.bankBalance !== undefined) await align(l.accountId, l.bankBalance)

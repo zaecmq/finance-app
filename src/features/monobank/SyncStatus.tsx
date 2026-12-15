@@ -69,6 +69,23 @@ export function SyncStatus({ compact }: { compact?: boolean }) {
       </GlassCard>
     )
 
+  // Home: one slim line, so it does not push the balance down
+  if (compact)
+    return (
+      <div className="glass relative flex min-h-9 items-center gap-2 overflow-hidden rounded-full px-3 text-xs text-muted">
+        <Loader2 size={14} className="shrink-0 animate-spin text-lavender" aria-hidden />
+        <span className="min-w-0 flex-1 truncate">
+          Monobank · {accName ? `${accName}, ${month}` : t('mono.connecting')}
+        </span>
+        <span className="tabular shrink-0">{left > 0 ? t('mono.secShort', { seconds: left }) : `${pct}%`}</span>
+        <span
+          className="absolute bottom-0 left-0 h-0.5 bg-accent transition-all"
+          style={{ width: `${pct}%` }}
+          aria-hidden
+        />
+      </div>
+    )
+
   return (
     <GlassCard className="flex flex-col gap-2 text-sm">
       <div className="flex items-center gap-2">
