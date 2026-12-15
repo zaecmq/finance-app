@@ -1,4 +1,7 @@
+import { Plus } from 'lucide-react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { CategoryForm } from '../categories/CategoryForm'
 import { useAccounts, useCategories, useCategoryName } from '../../shared/data/hooks'
 import type { CategoryKind } from '../../shared/db/types'
 import { haptic } from '../../shared/lib/haptic'
@@ -71,6 +74,7 @@ export function CategoryChips({
 }) {
   const { t } = useTranslation()
   const name = useCategoryName()
+  const [creating, setCreating] = useState(false)
   const cats = useCategories().filter((c) => c.kind === kind)
   const ordered = cats
     .filter((c) => !c.parentId)
@@ -96,7 +100,22 @@ export function CategoryChips({
         <button type="button" className={chip(value === null)} onClick={() => onChange(null)}>
           {t('tx.noCategory')}
         </button>
+        <button
+          type="button"
+          className={`${chip(false)} border border-dashed border-accent/60 text-lavender`}
+          onClick={() => setCreating(true)}
+        >
+          <Plus size={18} />
+          {t('categories.new')}
+        </button>
       </div>
+      <CategoryForm
+        open={creating}
+        onClose={() => setCreating(false)}
+        category={null}
+        kind={kind}
+        onCreated={(id) => onChange(id)}
+      />
     </div>
   )
 }

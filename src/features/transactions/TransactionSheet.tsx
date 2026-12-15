@@ -33,6 +33,7 @@ import { Chip, IconBadge, PrimaryButton, TextField } from '../../shared/ui/Field
 import { Segmented } from '../../shared/ui/Segmented'
 import { Sheet } from '../../shared/ui/Sheet'
 import { toast } from '../../shared/ui/Toast'
+import { CategoryForm } from '../categories/CategoryForm'
 import { createTag } from '../categories/TagForm'
 import { useRates } from '../rates/useRates'
 import { AmountPad, prettyAmount } from './AmountPad'
@@ -76,6 +77,7 @@ export function TransactionSheet() {
   const [parentView, setParentView] = useState<string | null>(null)
   const [newTag, setNewTag] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [newCatOpen, setNewCatOpen] = useState(false)
 
   const byId = useMemo(() => new Map(allAccounts.map((a) => [a.id, a])), [allAccounts])
   /** editing an operation or correcting a quick-input draft: pick category, then "Save" */
@@ -386,6 +388,18 @@ export function TransactionSheet() {
           ),
         )}
         {!parentView && cell(null, t('tx.noCategory'), 'circle-ellipsis', '#94A3B8', false)}
+        <button
+          type="button"
+          onClick={() => setNewCatOpen(true)}
+          className="flex flex-col items-center gap-1.5 rounded-2xl px-1 py-2.5 text-lavender transition-colors hover:bg-surface-2/60"
+        >
+          <span className="grid size-12 place-items-center rounded-2xl border border-dashed border-accent/60">
+            <Plus size={22} />
+          </span>
+          <span className="line-clamp-2 text-center text-[12px] leading-tight font-medium">
+            {parentView ? t('categories.addSub') : t('categories.new')}
+          </span>
+        </button>
       </div>
     )
   }
@@ -611,6 +625,19 @@ export function TransactionSheet() {
         {view === 'to' && accountList(setToAccountId, accountId)}
         {view === 'tags' && tagsView()}
       </Sheet>
+      <CategoryForm
+        open={newCatOpen}
+        onClose={() => setNewCatOpen(false)}
+        category={null}
+        kind={kind}
+        parentId={parentView ?? undefined}
+        onCreated={(id) => {
+          setParentView(null)
+          setCategoryId(id)
+          if (draftMode) setView('main')
+          else void save(id)
+        }}
+      />
       <ConfirmSheet
         open={confirmDelete}
         title={t('tx.deleteTitle')}

@@ -18,9 +18,11 @@ interface Props {
   /** defaults for a new one */
   kind: CategoryKind
   parentId?: string
+  /** called with the id of a newly created category (e.g. to select it right away) */
+  onCreated?: (id: string) => void
 }
 
-export function CategoryForm({ open, onClose, category, kind, parentId }: Props) {
+export function CategoryForm({ open, onClose, category, kind, parentId, onCreated }: Props) {
   const { t } = useTranslation()
   const all = useCategories()
   const catName = useCategoryName()
@@ -58,7 +60,7 @@ export function CategoryForm({ open, onClose, category, kind, parentId }: Props)
         color,
       })
     } else {
-      await db.categories.add({
+      const id = await db.categories.add({
         name: trimmed,
         kind: k,
         parentId: parent,
@@ -66,6 +68,10 @@ export function CategoryForm({ open, onClose, category, kind, parentId }: Props)
         color,
         order: all.length ? Math.max(...all.map((c) => c.order)) + 1 : 0,
       } as Category)
+      toast(t('common.saved'))
+      onClose()
+      onCreated?.(id)
+      return
     }
     toast(t('common.saved'))
     onClose()
@@ -119,7 +125,7 @@ export function CategoryForm({ open, onClose, category, kind, parentId }: Props)
           {!hasChildren && (
             <div>
               <Label>{t('categories.parent')}</Label>
-              <div className="flex flex-wrap gap-2">
+              <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
                 <Chip active={!parent} onClick={() => setParent(undefined)}>
                   {t('categories.topLevel')}
                 </Chip>
