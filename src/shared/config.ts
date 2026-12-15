@@ -1,3 +1,3 @@
-export const APP_VERSION = '0.8.4'
-export const APP_PHASE = 4
+export const APP_VERSION = '0.9.0'
+export const APP_PHASE = 5
 export const APP_BUILD = __APP_BUILD__

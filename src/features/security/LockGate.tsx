@@ -12,6 +12,7 @@ import { PrimaryButton } from '../../shared/ui/Field'
 import { clearAll } from '../backup/backup'
 import { PinPad } from './PinPad'
 import { verifyPin } from './pin'
+import { setSessionPin } from './secrets'
 
 export const useLock = create<{ locked: boolean; lock: () => void; unlock: () => void }>((set) => ({
   locked: false,
@@ -109,6 +110,7 @@ function LockScreen({ pin, onUnlock }: { pin: PinHash; onUnlock: () => void }) {
     setBusy(false)
     if (ok) {
       setValue('')
+      setSessionPin(v)
       onUnlock()
       return
     }

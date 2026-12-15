@@ -30,6 +30,48 @@ export interface Settings {
   'wishlist.threshold': number
   /** what an hour of my work brings (UAH kopiyky); 0 = not set */
   'wishlist.hourRate': number
+  /** tokens / keys, encrypted with the PIN when one is set (see features/security/secrets.ts) */
+  secrets: Record<string, SecretBox>
+  /** Monobank: which bank accounts / jars are linked to which app accounts */
+  'mono.links': Record<string, MonoLink>
+  /** Monobank: owner name and the last known list of cards and jars */
+  'mono.client': MonoClientCache | null
+  /** Monobank: fetch new operations when the app opens */
+  'mono.auto': boolean
+  /** Monobank: description → category the user picked (learned from corrections) */
+  'mono.rules': Record<string, string>
+}
+
+export type SecretBox =
+  { enc: false; value: string } | { enc: true; salt: string; iv: string; data: string }
+
+export interface MonoLink {
+  accountId: string
+  kind: 'card' | 'jar'
+  /** card credit limit (minor units): own money = bank balance − limit */
+  creditLimit: number
+  /** operations are imported up to this moment (ms) */
+  syncedTo: number
+  /** own money on the bank side and when it was known: the app balance is kept equal to it */
+  bankBalance?: number
+  bankBalanceAt?: number
+}
+
+export interface MonoClientCache {
+  name: string
+  fetchedAt: number
+  items: {
+    id: string
+    kind: 'card' | 'jar'
+    title: string
+    currency: string
+    /** own money, minor units */
+    balance: number
+    creditLimit: number
+    /** card type (black, white, iron…) */
+    cardType?: string
+    pan?: string
+  }[]
 }
 
 export interface PinHash {
@@ -53,6 +95,11 @@ export const SETTING_DEFAULTS: Settings = {
   'reminders.shown': [],
   'wishlist.threshold': 100_000,
   'wishlist.hourRate': 0,
+  secrets: {},
+  'mono.links': {},
+  'mono.client': null,
+  'mono.auto': true,
+  'mono.rules': {},
 }
 
 export async function getSetting<K extends keyof Settings>(key: K): Promise<Settings[K]> {

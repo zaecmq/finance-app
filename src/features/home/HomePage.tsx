@@ -40,6 +40,7 @@ import { fillDemoData } from '../backup/demo'
 import { InsightsCarousel } from '../insights/InsightsCarousel'
 import { SavingsHomeCard } from '../savings/SavingsHomeCard'
 import { useRates } from '../rates/useRates'
+import { SyncStatus } from '../monobank/SyncStatus'
 import { AccountPickerSheet } from '../transactions/AccountSwitch'
 import { TransactionRow } from '../transactions/TransactionList'
 
@@ -104,6 +105,11 @@ export function HomePage() {
   return (
     <Page>
       <div className="grid gap-6 lg:grid-cols-[1.15fr_1fr] lg:gap-x-6 [&>*]:min-w-0">
+        {/* Monobank import in progress / failed */}
+        <div className="empty:hidden lg:col-span-2">
+          <SyncStatus compact />
+        </div>
+
         {/* Balance + actions */}
         <section className="flex flex-col items-center pt-4 pb-1 text-center lg:col-span-2 lg:pt-6">
           <div className="mb-1 flex items-center gap-1 text-sm text-muted">

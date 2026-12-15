@@ -5,6 +5,7 @@ import { HomePage } from '../features/home/HomePage'
 import { MorePage } from '../features/more/MorePage'
 import { PaymentsPage } from '../features/payments/PaymentsPage'
 import { WishlistPage } from '../features/wishlist/WishlistPage'
+import { MonobankPage } from '../features/monobank/MonobankPage'
 import { MoneyPage, SettingsPage } from '../features/settings/SettingsPage'
 import { SavingsPage } from '../features/savings/SavingsPage'
 import { TransactionsPage } from '../features/transactions/TransactionsPage'
@@ -45,6 +46,7 @@ export function App() {
               <Route path="payments" element={<PaymentsPage />} />
               <Route path="wishlist" element={<WishlistPage />} />
               <Route path="money" element={<MoneyPage />} />
+              <Route path="monobank" element={<MonobankPage />} />
               <Route path="settings" element={<SettingsPage />} />
               <Route path="settings/:section" element={<SettingsPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />

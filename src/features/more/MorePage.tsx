@@ -2,6 +2,7 @@ import {
   CalendarCheck,
   Coins,
   Gift,
+  Landmark,
   Settings,
   Shapes,
   WalletCards,
@@ -70,6 +71,12 @@ export function MorePage() {
               title={t('categories.title')}
               subtitle={t('more.categoriesHint')}
               onClick={() => navigate('/categories')}
+            />
+            <ListRow
+              icon={icon(Landmark, '#A1A1AA')}
+              title="Monobank"
+              subtitle={t('mono.hint')}
+              onClick={() => navigate('/monobank')}
             />
             <ListRow
               icon={icon(Coins, '#22C55E')}

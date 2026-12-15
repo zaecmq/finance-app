@@ -12,6 +12,7 @@ import { DebtDetails, DebtForm } from '../features/payments/DebtSheets'
 import { LoanDetails, LoanForm } from '../features/payments/LoanSheets'
 import { RecurringForm } from '../features/payments/RecurringForm'
 import { useAutoRecurring } from '../features/payments/useAutoRecurring'
+import { useMonoAutoSync } from '../features/monobank/useMonoAutoSync'
 import { useReminders } from '../features/reminders/useReminders'
 import { QuickSheet } from '../features/quick/QuickSheet'
 import { DebugOverlay } from '../shared/ui/DebugOverlay'
@@ -29,6 +30,7 @@ export function AppShell() {
   useNetWorthSnapshot()
   useAutoRecurring()
   useReminders()
+  useMonoAutoSync()
   // no floating "+": Home has the big Expense / Income / Transfer buttons and the quick input
 
   return (

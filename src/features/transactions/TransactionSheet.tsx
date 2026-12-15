@@ -26,7 +26,8 @@ import {
   useTransactions,
 } from '../../shared/data/hooks'
 import { db } from '../../shared/db/db'
-import { setSetting, useSetting } from '../../shared/db/settings'
+import { getSetting, setSetting, useSetting } from '../../shared/db/settings'
+import { ruleKey } from '../monobank/mcc'
 import type { Account, Category, Transaction, TransactionType } from '../../shared/db/types'
 import { composeDate, shortDayLabel, toDateInput } from '../../shared/lib/dates'
 import { decimalsOf, formatMoney, parseAmount, toMajor } from '../../shared/lib/money'
@@ -304,6 +305,12 @@ export function TransactionSheet() {
         ? cat !== sheet.prefill.categoryId
         : !editing || editing.categoryId !== cat
       if (words.length && changed) void setSetting('quick.learned', learnWords(learned, words, cat))
+    }
+    // a bank operation moved to another category → import uses it next time for this shop
+    if (editing?.source === 'monobank' && !isTransfer && cat && editing.categoryId !== cat) {
+      const key = ruleKey(editing.note.split(' — ')[0])
+      if (key)
+        void getSetting('mono.rules').then((r) => setSetting('mono.rules', { ...r, [key]: cat }))
     }
     void setSetting('tx.lastAccountId', accountId)
     toast(editing ? t('common.saved') : t('tx.added'))

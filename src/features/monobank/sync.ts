@@ -1,0 +1,259 @@
+import { create } from 'zustand'
+import { db } from '../../shared/db/db'
+import {
+  getSetting,
+  setSetting,
+  type MonoClientCache,
+  type MonoLink,
+} from '../../shared/db/settings'
+import type { RatesToUAH } from '../../shared/lib/rates'
+import { readSecret } from '../security/secrets'
+import {
+  MAX_WINDOW_MS,
+  MonoError,
+  REQUEST_GAP_MS,
+  currencyOf,
+  fetchClientInfo,
+  fetchStatement,
+  type MonoClientInfo,
+  type MonoStatementItem,
+} from './api'
+import { alignedInitial, planImport } from './plan'
+
+/**
+ * Runs Monobank requests one by one, never faster than 1 per minute (bank limit),
+ * shows progress, and writes the result. Lives outside React so switching pages
+ * does not stop an import.
+ */
+export interface SyncState {
+  running: boolean
+  /** what is being fetched now: app account id + window start */
+  current?: { accountId: string; from: number; to: number }
+  /** next request not before this moment (ms) */
+  nextAt: number
+  done: number
+  total: number
+  added: number
+  matched: number
+  transfers: number
+  error?: { kind: MonoError['kind']; message: string }
+  finishedAt?: number
+}
+
+export const useMonoSync = create<SyncState>(() => ({
+  running: false,
+  nextAt: 0,
+  done: 0,
+  total: 0,
+  added: 0,
+  matched: 0,
+  transfers: 0,
+}))
+
+const LAST_KEY = 'mono.lastRequestAt'
+const lastRequestAt = () => Number(localStorage.getItem(LAST_KEY) ?? 0)
+const markRequest = () => localStorage.setItem(LAST_KEY, String(Date.now()))
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+let ratesRef: RatesToUAH | undefined
+export const setSyncRates = (r: RatesToUAH | undefined) => {
+  ratesRef = r
+}
+
+/** wait for the bank's 1-request-per-minute limit, then call */
+async function throttled<T>(fn: () => Promise<T>): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    const wait = lastRequestAt() + REQUEST_GAP_MS - Date.now()
+    if (wait > 0) {
+      useMonoSync.setState({ nextAt: Date.now() + wait })
+      await sleep(wait)
+    }
+    useMonoSync.setState({ nextAt: 0 })
+    markRequest()
+    try {
+      return await fn()
+    } catch (e) {
+      if (e instanceof MonoError && e.kind === 'limit' && attempt < 3) continue
+      throw e
+    }
+  }
+}
+
+export function toClientCache(info: MonoClientInfo): MonoClientCache {
+  return {
+    name: info.name,
+    fetchedAt: Date.now(),
+    items: [
+      ...info.accounts.map((a) => ({
+        id: a.id,
+        kind: 'card' as const,
+        title: a.maskedPan?.[0] ?? a.type,
+        currency: currencyOf(a.currencyCode),
+        balance: a.balance - a.creditLimit,
+        creditLimit: a.creditLimit,
+        cardType: a.type,
+        pan: a.maskedPan?.[0],
+      })),
+      ...(info.jars ?? []).map((j) => ({
+        id: j.id,
+        kind: 'jar' as const,
+        title: j.title,
+        currency: currencyOf(j.currencyCode),
+        balance: j.balance,
+        creditLimit: 0,
+      })),
+    ],
+  }
+}
+
+/** Check a token and load the list of cards and jars (one request). */
+export async function loadClient(token: string): Promise<MonoClientCache> {
+  const info = await throttled(() => fetchClientInfo(token))
+  const cache = toClientCache(info)
+  await setSetting('mono.client', cache)
+  return cache
+}
+
+/** Make the account balance equal to the bank's (moves the opening balance). */
+async function align(accountId: string, bankBalance: number) {
+  const txs = await db.transactions
+    .filter((t) => !t.deletedAt && (t.accountId === accountId || t.toAccountId === accountId))
+    .toArray()
+  await db.accounts.update(accountId, {
+    initialBalance: alignedInitial(accountId, bankBalance, txs),
+  })
+}
+
+async function apply(monoId: string, items: MonoStatementItem[]) {
+  const links = await getSetting('mono.links')
+  const accountFor = Object.fromEntries(Object.entries(links).map(([k, v]) => [k, v.accountId]))
+  const minTime = Math.min(...items.map((i) => i.time)) * 1000
+  const [accounts, categories, rules, existing] = await Promise.all([
+    db.accounts.toArray(),
+    db.categories.toArray(),
+    getSetting('mono.rules'),
+    // what could be a duplicate or the other half of a transfer: a couple of days around
+    db.transactions
+      .where('date')
+      .aboveOrEqual(minTime - 2 * 86_400_000)
+      .filter((t) => !t.deletedAt)
+      .toArray(),
+  ])
+  // ids imported long ago are checked too
+  const older = await db.transactions.where('externalId').startsWith('mono:').toArray()
+  const plan = planImport([{ monoId, items }], {
+    accountFor,
+    accounts,
+    categories,
+    rules,
+    existing: [...existing, ...older.filter((t) => t.date < minTime - 2 * 86_400_000)],
+    rates: ratesRef,
+  })
+  await db.transaction('rw', db.transactions, async () => {
+    for (const u of plan.update) await db.transactions.update(u.id, u.patch)
+    if (plan.add.length) await db.transactions.bulkAdd(plan.add.map((d) => ({ ...d }) as never))
+  })
+  return plan
+}
+
+interface Job {
+  monoId: string
+  from: number
+  to: number
+  /** end of the 31-day window this job belongs to (pagination keeps it) */
+  windowEnd: number
+}
+
+function windows(monoId: string, from: number, to: number): Job[] {
+  const jobs: Job[] = []
+  for (let a = from; a < to; a += MAX_WINDOW_MS) {
+    const b = Math.min(to, a + MAX_WINDOW_MS)
+    jobs.push({ monoId, from: a, to: b, windowEnd: b })
+  }
+  return jobs
+}
+
+/** Fetch everything new for the linked cards and jars. */
+export async function runSync(opts: { force?: boolean } = {}): Promise<void> {
+  const state = useMonoSync.getState()
+  if (state.running) return
+  const token = await readSecret('mono.token')
+  const links = await getSetting('mono.links')
+  if (!token || Object.keys(links).length === 0) return
+  if (!opts.force && state.finishedAt && Date.now() - state.finishedAt < 5 * 60_000) return
+
+  const now = Date.now()
+  const jobs: Job[] = []
+  // re-read the last hour too: holds may get their final amount
+  for (const [monoId, link] of Object.entries(links))
+    jobs.push(...windows(monoId, Math.max(0, link.syncedTo - 3_600_000), now))
+  useMonoSync.setState({
+    running: true,
+    done: 0,
+    total: jobs.length,
+    added: 0,
+    matched: 0,
+    transfers: 0,
+    error: undefined,
+  })
+
+  try {
+    while (jobs.length) {
+      const job = jobs[0]
+      const link = (await getSetting('mono.links'))[job.monoId]
+      if (!link) {
+        jobs.shift()
+        continue
+      }
+      useMonoSync.setState({ current: { accountId: link.accountId, from: job.from, to: job.to } })
+      const items = await throttled(() => fetchStatement(token, job.monoId, job.from, job.to))
+      jobs.shift()
+      // 500 = the bank's page size: the rest of this window is older, ask again
+      if (items.length >= 500) {
+        const oldest = Math.min(...items.map((i) => i.time)) * 1000
+        jobs.unshift({ ...job, to: oldest - 1 })
+        useMonoSync.setState((s) => ({ total: s.total + 1 }))
+      }
+      if (items.length) {
+        const plan = await apply(job.monoId, items)
+        useMonoSync.setState((s) => ({
+          added: s.added + plan.add.length,
+          matched: s.matched + plan.matchedManual,
+          transfers: s.transfers + plan.transfers,
+        }))
+      }
+      // remember progress and the bank balance after the newest operation
+      const links2 = await getSetting('mono.links')
+      const l = links2[job.monoId]
+      if (l) {
+        const newest = items.reduce<MonoStatementItem | null>(
+          (a, b) => (!a || b.time > a.time ? b : a),
+          null,
+        )
+        const next: MonoLink = { ...l }
+        if (items.length < 500) next.syncedTo = Math.max(l.syncedTo, job.windowEnd)
+        if (newest && newest.time * 1000 >= (l.bankBalanceAt ?? 0)) {
+          next.bankBalance = newest.balance - l.creditLimit
+          next.bankBalanceAt = newest.time * 1000
+        }
+        await setSetting('mono.links', { ...links2, [job.monoId]: next })
+        if (next.bankBalance !== undefined) await align(l.accountId, next.bankBalance)
+      }
+      useMonoSync.setState((s) => ({ done: s.done + 1 }))
+    }
+    useMonoSync.setState({ running: false, current: undefined, finishedAt: Date.now() })
+  } catch (e) {
+    const err =
+      e instanceof MonoError
+        ? { kind: e.kind, message: e.message }
+        : { kind: 'other' as const, message: String(e) }
+    useMonoSync.setState({ running: false, current: undefined, error: err, finishedAt: Date.now() })
+  }
+}
+
+/** Link cards / jars to app accounts and start importing from `from`. */
+export async function saveLinks(links: Record<string, MonoLink>) {
+  await setSetting('mono.links', links)
+  for (const l of Object.values(links))
+    if (l.bankBalance !== undefined) await align(l.accountId, l.bankBalance)
+}

@@ -9,6 +9,7 @@ import { toast } from '../../shared/ui/Toast'
 import { useLock } from './LockGate'
 import { PinPad } from './PinPad'
 import { hashPin, verifyPin } from './pin'
+import { rekeySecrets, setSessionPin } from './secrets'
 
 type Flow = 'enable' | 'change' | 'disable'
 type Step = 'current' | 'new' | 'confirm'
@@ -116,7 +117,9 @@ function PinFlow({ flow, onClose }: { flow: Flow | null; onClose: () => void }) 
       const ok = await verifyPin(v, pin)
       setBusy(false)
       if (!ok) return fail(t('security.wrong'))
+      setSessionPin(v)
       if (flow === 'disable') {
+        await rekeySecrets(null)
         await setSetting('security.pin', null)
         toast(t('security.disabled'))
         onClose()
@@ -140,6 +143,7 @@ function PinFlow({ flow, onClose }: { flow: Flow | null; onClose: () => void }) 
       return fail(t('security.mismatch'))
     }
     setBusy(true)
+    await rekeySecrets(v)
     await setSetting('security.pin', await hashPin(v))
     setBusy(false)
     toast(t('security.saved'))
