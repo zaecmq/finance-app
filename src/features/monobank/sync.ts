@@ -195,7 +195,7 @@ export async function runSync(opts: { force?: boolean; full?: boolean } = {}): P
   })
 
   try {
-    const now = Date.now()
+    let now = Date.now()
     const jobs: Job[] = []
     // re-read the last hour too: holds may get their final amount
     const fetchAll = (monoId: string, link: MonoLink) =>
@@ -207,17 +207,23 @@ export async function runSync(opts: { force?: boolean; full?: boolean } = {}): P
       // one request for all balances; a statement only where the balance moved
       // (the bank allows 1 request per minute, so this saves minutes on every opening)
       const client = await loadClient(token)
+      now = client.fetchedAt
       useMonoSync.setState({ done: 1 })
       const next = { ...links }
       for (const [monoId, link] of Object.entries(links)) {
         const item = client.items.find((i) => i.id === monoId)
         if (!item) continue
-        const historyMissing = link.syncedTo < (link.bankBalanceAt ?? 0) - 3_600_000
-        if (item.balance !== link.bankBalance || historyMissing) {
-          next[monoId] = { ...link, creditLimit: item.creditLimit }
-          if (!historyMissing) {
-            next[monoId].bankBalance = item.balance
-            next[monoId].bankBalanceAt = client.fetchedAt
+        // operations up to the known bank balance are not all here yet: the last statement was
+        // interrupted (app closed during the 1-minute wait) or the first import is unfinished
+        const pending = link.syncedTo < (link.bankBalanceAt ?? 0)
+        if (item.balance !== link.bankBalance || pending) {
+          // the balance shows right away; syncedTo moves only after the statement arrives,
+          // so if the app is closed now, the next opening fetches it again
+          next[monoId] = {
+            ...link,
+            creditLimit: item.creditLimit,
+            bankBalance: item.balance,
+            bankBalanceAt: client.fetchedAt,
           }
           fetchAll(monoId, link)
         } else {
