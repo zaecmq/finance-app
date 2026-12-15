@@ -973,6 +973,7 @@ const ru: Messages = {
     connecting: 'Проверяю балансы…',
     nextIn: 'Следующий запрос через {{seconds}} с (лимит банка)',
     secShort: '{{seconds}} с',
+    notifyError: 'Не удалось обновить. Открой приложение, чтобы увидеть причину.',
     logTitle: 'Журнал обмена с банком',
     logEmpty: 'Пока пусто',
     logChanged: 'Балансы: изменились — {{list}}',

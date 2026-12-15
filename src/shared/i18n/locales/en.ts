@@ -967,6 +967,7 @@ const en: Messages = {
     connecting: 'Checking balances…',
     nextIn: 'Next request in {{seconds}} s (bank limit)',
     secShort: '{{seconds}} s',
+    notifyError: 'Update failed. Open the app to see why.',
     logTitle: 'Bank exchange log',
     logEmpty: 'Empty so far',
     logChanged: 'Balances: changed — {{list}}',

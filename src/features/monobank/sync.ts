@@ -8,6 +8,8 @@ import {
   type MonoLogEntry,
 } from '../../shared/db/settings'
 import type { RatesToUAH } from '../../shared/lib/rates'
+import i18n from '../../shared/i18n'
+import { notificationsSupported, showNotification } from '../reminders/useReminders'
 import { readSecret } from '../security/secrets'
 import {
   MAX_WINDOW_MS,
@@ -62,6 +64,22 @@ async function log(entry: MonoLogEntry) {
 }
 
 const accountName = async (accountId: string) => (await db.accounts.get(accountId))?.name ?? '?'
+
+/** The app was put in the background while importing → tell when it is done. */
+async function notifyIfHidden(important: boolean) {
+  if (document.visibilityState !== 'hidden' || !important) return
+  if (!notificationsSupported() || Notification.permission !== 'granted') return
+  const s = useMonoSync.getState()
+  const t = i18n.t.bind(i18n)
+  await showNotification(
+    s.error ? t('mono.errTitle') : t('mono.finished'),
+    s.error
+      ? t('mono.notifyError')
+      : t('mono.summary', { added: s.added, matched: s.matched, transfers: s.transfers }),
+    'mono-sync',
+    '#/transactions',
+  ).catch(() => {})
+}
 
 let ratesRef: RatesToUAH | undefined
 export const setSyncRates = (r: RatesToUAH | undefined) => {
@@ -339,6 +357,7 @@ export async function runSync(
       useMonoSync.setState((s) => ({ done: s.done + 1 }))
     }
     useMonoSync.setState({ running: false, current: undefined, finishedAt: Date.now() })
+    await notifyIfHidden(useMonoSync.getState().added > 0 || !!opts.full || !!opts.deep)
   } catch (e) {
     const err =
       e instanceof MonoError
@@ -348,7 +367,14 @@ export async function runSync(
       () => {},
     )
     useMonoSync.setState({ running: false, current: undefined, error: err, finishedAt: Date.now() })
+    await notifyIfHidden(true)
   }
+}
+
+/** Ask for notifications from a button tap (browsers allow the prompt only then). */
+export async function askNotifyPermission() {
+  if (notificationsSupported() && Notification.permission === 'default')
+    await Notification.requestPermission().catch(() => 'denied')
 }
 
 let autoHeldUntil = 0

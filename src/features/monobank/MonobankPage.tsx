@@ -21,7 +21,7 @@ import { readSecret, saveSecret } from '../security/secrets'
 import { MonoError } from './api'
 import { SyncLog } from './SyncLog'
 import { SyncStatus, useSecondsLeft } from './SyncStatus'
-import { loadClient, runSync, saveLinks, useMonoSync } from './sync'
+import { askNotifyPermission, loadClient, runSync, saveLinks, useMonoSync } from './sync'
 
 const CARD_NAMES: Record<string, string> = {
   black: 'Чорна',
@@ -248,6 +248,7 @@ function Connected({ client }: { client: MonoClientCache }) {
         bankBalanceAt: client.fetchedAt,
       }
     }
+    void askNotifyPermission()
     await saveLinks(next)
     toast(t('mono.saved'))
     void runSync({ force: true, full: true })
@@ -281,7 +282,10 @@ function Connected({ client }: { client: MonoClientCache }) {
             <PrimaryButton
               tone="ghost"
               disabled={running}
-              onClick={() => void runSync({ force: true, deep: true })}
+              onClick={() => {
+                void askNotifyPermission()
+                void runSync({ force: true, deep: true })
+              }}
             >
               <RefreshCw size={18} />
               {t('mono.syncNow')}
