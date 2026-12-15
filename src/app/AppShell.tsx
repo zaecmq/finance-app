@@ -1,6 +1,5 @@
 import { motion } from 'motion/react'
-import { Plus } from 'lucide-react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { NavLink, Outlet } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { haptic } from '../shared/lib/haptic'
 import { AccountForm } from '../features/accounts/AccountForm'
@@ -17,7 +16,7 @@ import { useReminders } from '../features/reminders/useReminders'
 import { QuickSheet } from '../features/quick/QuickSheet'
 import { DebugOverlay } from '../shared/ui/DebugOverlay'
 import { ToastHost } from '../shared/ui/Toast'
-import { NAV_ITEMS, useTxSheet } from './nav'
+import { NAV_ITEMS } from './nav'
 
 function Logo() {
   return <img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" className="size-9 rounded-xl" />
@@ -26,13 +25,10 @@ function Logo() {
 /** Sidebar on desktop, glass tab bar + floating "+" on phones. */
 export function AppShell() {
   const { t } = useTranslation()
-  const showAdd = useTxSheet((s) => s.show)
-  const { pathname } = useLocation()
   useNetWorthSnapshot()
   useAutoRecurring()
   useReminders()
-  // the floating "+" (new expense / income) lives only on Home; other screens have their own buttons
-  const showFab = pathname === '/'
+  // no floating "+": Home has the big Expense / Income / Transfer buttons and the quick input
 
   return (
     <div className="relative min-h-dvh">
@@ -67,36 +63,11 @@ export function AppShell() {
             </NavLink>
           ))}
         </nav>
-        <button
-          type="button"
-          onClick={() => showAdd()}
-          className="mt-auto flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-accent font-semibold text-accent-contrast shadow-[0_10px_30px_-10px_var(--accent)] transition-transform hover:-translate-y-0.5"
-        >
-          <Plus size={20} aria-hidden />
-          {t('actions.add')}
-        </button>
       </aside>
 
       <main className="relative z-10 pb-36 lg:pb-10 lg:pl-72">
         <Outlet />
       </main>
-
-      {/* Mobile floating + */}
-      {showFab && (
-        <motion.button
-          type="button"
-          aria-label={t('actions.add')}
-          whileTap={{ scale: 0.9 }}
-          onClick={() => {
-            haptic()
-            showAdd()
-          }}
-          className="fixed right-5 z-30 grid size-14 place-items-center rounded-full bg-accent text-accent-contrast shadow-[0_12px_30px_-8px_var(--accent)] lg:hidden"
-          style={{ bottom: 'calc(env(safe-area-inset-bottom) + 96px)' }}
-        >
-          <Plus size={28} aria-hidden />
-        </motion.button>
-      )}
 
       {/* Mobile tab bar */}
       <nav
