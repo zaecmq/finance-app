@@ -42,7 +42,7 @@ export function Segmented<T extends string>({
               haptic(5)
               onChange(o.value)
             }}
-            className={`relative flex-1 rounded-full font-medium transition-colors ${
+            className={`relative flex-1 rounded-full font-medium whitespace-nowrap transition-colors ${
               size === 'sm' ? 'min-h-8 px-3 text-xs' : 'min-h-10 px-3 text-sm'
             } ${active ? 'text-accent-contrast' : 'text-muted hover:text-text'}`}
           >

@@ -1,14 +1,19 @@
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AccountsPage } from '../features/accounts/AccountsPage'
 import { CategoriesPage } from '../features/categories/CategoriesPage'
-import { AnalyticsPage } from '../features/analytics/AnalyticsPage'
 import { HomePage } from '../features/home/HomePage'
 import { MorePage } from '../features/more/MorePage'
 import { PaymentsPage } from '../features/payments/PaymentsPage'
 import { SavingsPage } from '../features/savings/SavingsPage'
 import { TransactionsPage } from '../features/transactions/TransactionsPage'
 import { useApplyPrefs } from '../shared/prefs/useApplyPrefs'
+import { lazy, Suspense } from 'react'
 import { AppShell } from './AppShell'
+
+// charts are heavy: load them only when Analytics is opened
+const AnalyticsPage = lazy(() =>
+  import('../features/analytics/AnalyticsPage').then((m) => ({ default: m.AnalyticsPage })),
+)
 import { LockGate } from '../features/security/LockGate'
 
 // HashRouter (#/path) works on any static hosting, incl. GitHub Pages, and offline.
@@ -22,7 +27,14 @@ export function App() {
             <Route index element={<HomePage />} />
             <Route path="transactions" element={<TransactionsPage />} />
             <Route path="savings" element={<SavingsPage />} />
-            <Route path="analytics" element={<AnalyticsPage />} />
+            <Route
+              path="analytics"
+              element={
+                <Suspense fallback={null}>
+                  <AnalyticsPage />
+                </Suspense>
+              }
+            />
             <Route path="more" element={<MorePage />} />
             <Route path="accounts" element={<AccountsPage />} />
             <Route path="categories" element={<CategoriesPage />} />

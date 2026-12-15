@@ -59,6 +59,11 @@ export default defineConfig({
             { name: 'i18n', test: /node_modules[\\/](i18next|react-i18next)[\\/]/ },
             // loaded only when a PDF contract is imported
             { name: 'pdf', test: /node_modules[\\/]pdfjs-dist[\\/]/ },
+            // loaded only when Analytics is opened
+            {
+              name: 'charts',
+              test: /node_modules[\\/](recharts|d3-[a-z]+|victory-vendor|internmap|decimal\.js-light|eventemitter3|@reduxjs|redux|redux-thunk|reselect|immer|react-redux|use-sync-external-store|es-toolkit|tiny-invariant)[\\/]/,
+            },
             { name: 'vendor', test: /node_modules/ },
           ],
         },

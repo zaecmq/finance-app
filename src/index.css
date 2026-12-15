@@ -16,6 +16,10 @@
   --lavender: #c4b5fd;
   --income: #4ade9b;
   --expense: #fb7f86;
+  /* charts: income vs spending pair, colour-blind safe on the dark surface (validated) */
+  --chart-income: #00a888;
+  --chart-expense: #e76624;
+  --chart-grid: #241d38;
   --border: rgb(255 255 255 / 0.1);
 
   --glass-bg: rgb(255 255 255 / 0.045);
@@ -41,6 +45,9 @@
   --lavender: #6d28d9;
   --income: #12895a;
   --expense: #d43c4a;
+  --chart-income: #00b894;
+  --chart-expense: #f47230;
+  --chart-grid: #e7e3f2;
   --border: rgb(26 20 48 / 0.1);
 
   --glass-bg: rgb(255 255 255 / 0.55);
