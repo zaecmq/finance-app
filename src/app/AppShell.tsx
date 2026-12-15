@@ -31,7 +31,8 @@ export function AppShell() {
   useNetWorthSnapshot()
   useAutoRecurring()
   useReminders()
-  const showFab = !['/more', '/accounts', '/categories'].includes(pathname)
+  // the floating "+" (new expense / income) lives only on Home; other screens have their own buttons
+  const showFab = pathname === '/'
 
   return (
     <div className="relative min-h-dvh">
