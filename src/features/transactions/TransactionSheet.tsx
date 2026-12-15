@@ -1,3 +1,4 @@
+import { motion } from 'motion/react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
   ArrowRight,
@@ -637,7 +638,7 @@ export function TransactionSheet() {
             )}
           </div>
         ) : (
-          <div className="py-2">{amountBox('amount', amount, currency)}</div>
+          <div className="py-1">{amountBox('amount', amount, currency)}</div>
         )}
 
         {isTransfer ? (
@@ -837,24 +838,27 @@ export function TransactionSheet() {
           enabled={sheet.open && view === 'main'}
         />
 
-        {isTransfer || draftMode ? (
-          <PrimaryButton disabled={!canContinue} onClick={() => void save()}>
-            <Check size={18} />
-            {t('common.save')}
-          </PrimaryButton>
-        ) : (
-          <PrimaryButton disabled={!canContinue} onClick={() => setView('category')}>
-            {t('tx.next')}
-            <ArrowRight size={18} />
-          </PrimaryButton>
-        )}
-
         {editing && (
           <PrimaryButton tone="danger" onClick={() => setConfirmDelete(true)}>
             <Trash2 size={18} />
             {t('common.delete')}
           </PrimaryButton>
         )}
+
+        {/* the main button always stays on screen, even when the form is taller than the sheet */}
+        <div className="sticky -bottom-[calc(env(safe-area-inset-bottom)+24px)] z-10 -mx-5 -mb-[calc(env(safe-area-inset-bottom)+24px)] bg-gradient-to-t from-surface from-70% to-transparent px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+20px)] sm:-bottom-6 sm:-mb-6 sm:pb-5">
+          {isTransfer || draftMode ? (
+            <PrimaryButton disabled={!canContinue} onClick={() => void save()}>
+              <Check size={18} />
+              {t('common.save')}
+            </PrimaryButton>
+          ) : (
+            <PrimaryButton disabled={!canContinue} onClick={() => setView('category')}>
+              {t('tx.next')}
+              <ArrowRight size={18} />
+            </PrimaryButton>
+          )}
+        </div>
       </div>
     )
   }
@@ -870,11 +874,18 @@ export function TransactionSheet() {
           view !== 'main' ? () => (parentView ? setParentView(null) : setView('main')) : undefined
         }
       >
-        {view === 'main' && mainView()}
-        {view === 'category' && categoryGrid()}
-        {view === 'from' && accountList(setAccountId)}
-        {view === 'to' && accountList(setToAccountId, accountId)}
-        {view === 'tags' && tagsView()}
+        <motion.div
+          key={`${view}-${parentView ?? ''}`}
+          initial={{ opacity: 0, x: view === 'main' ? -16 : 16 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+        >
+          {view === 'main' && mainView()}
+          {view === 'category' && categoryGrid()}
+          {view === 'from' && accountList(setAccountId)}
+          {view === 'to' && accountList(setToAccountId, accountId)}
+          {view === 'tags' && tagsView()}
+        </motion.div>
       </Sheet>
       <CategoryForm
         open={newCatOpen}

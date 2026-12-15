@@ -9,6 +9,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -28,6 +29,27 @@ const INCOME = 'var(--chart-income)'
 const EXPENSE = 'var(--chart-expense)'
 const LINE = 'var(--accent-soft)'
 
+/** Soft rounded column behind the touched month (instead of a flat grey box). */
+function MonthHighlight(props: { x?: number; y?: number; width?: number; height?: number }) {
+  const { x = 0, y = 0, width = 0, height = 0 } = props
+  const w = Math.max(0, width - 4)
+  return (
+    <g>
+      <rect x={x + 2} y={y} width={w} height={height} rx={12} fill="url(#month-hl)" />
+      <rect
+        x={x + 2.5}
+        y={y + 0.5}
+        width={Math.max(0, w - 1)}
+        height={Math.max(0, height - 1)}
+        rx={12}
+        fill="none"
+        stroke="var(--accent-soft)"
+        strokeOpacity={0.35}
+      />
+    </g>
+  )
+}
+
 /** Income vs spending per month (one axis, two series, legend + tooltip + table). */
 export function MonthlyChart({
   txs,
@@ -44,6 +66,7 @@ export function MonthlyChart({
   const [range, setRange] = useState<'6' | '12'>('6')
   const count = Number(range) as 6 | 12
   const [table, setTable] = useState(false)
+  const [active, setActive] = useState<number | null>(null)
   const data = useMemo(() => monthly(txs, rates, count, now), [txs, rates, count, now])
   const m = (v: number) => (hide ? '••••' : money(v, lang))
   const mon = (ms: number, long = false) =>
@@ -77,10 +100,23 @@ export function MonthlyChart({
         <ResponsiveContainer width="100%" height="100%">
           <BarChart
             data={data}
-            barGap={2}
-            barCategoryGap="22%"
+            barGap={3}
+            barCategoryGap="24%"
             margin={{ top: 4, right: 0, bottom: 0, left: 0 }}
+            onMouseMove={(s) =>
+              setActive(s?.activeTooltipIndex != null ? Number(s.activeTooltipIndex) : null)
+            }
+            onClick={(s) =>
+              setActive(s?.activeTooltipIndex != null ? Number(s.activeTooltipIndex) : null)
+            }
+            onMouseLeave={() => setActive(null)}
           >
+            <defs>
+              <linearGradient id="month-hl" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="var(--accent-soft)" stopOpacity={0.22} />
+                <stop offset="100%" stopColor="var(--accent-soft)" stopOpacity={0.04} />
+              </linearGradient>
+            </defs>
             <CartesianGrid {...gridProps} />
             <XAxis
               dataKey="month"
@@ -94,7 +130,7 @@ export function MonthlyChart({
               tickFormatter={(v: number) => (hide ? '' : compactMoney(v, lang))}
             />
             <Tooltip
-              cursor={{ fill: 'var(--surface-2)', opacity: 0.5 }}
+              cursor={<MonthHighlight />}
               content={({ active, payload }) => {
                 const p = active ? (payload?.[0]?.payload as MonthPoint | undefined) : undefined
                 if (!p) return null
@@ -121,14 +157,23 @@ export function MonthlyChart({
               radius={[4, 4, 0, 0]}
               maxBarSize={20}
               isAnimationActive={false}
-            />
+            >
+              {/* the touched month stays bright, the others step back */}
+              {data.map((p, i) => (
+                <Cell key={p.month} fillOpacity={active === null || active === i ? 1 : 0.3} />
+              ))}
+            </Bar>
             <Bar
               dataKey="expense"
               fill={EXPENSE}
               radius={[4, 4, 0, 0]}
               maxBarSize={20}
               isAnimationActive={false}
-            />
+            >
+              {data.map((p, i) => (
+                <Cell key={p.month} fillOpacity={active === null || active === i ? 1 : 0.3} />
+              ))}
+            </Bar>
           </BarChart>
         </ResponsiveContainer>
       </div>

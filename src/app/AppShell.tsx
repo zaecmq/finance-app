@@ -1,5 +1,5 @@
 import { motion } from 'motion/react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { haptic } from '../shared/lib/haptic'
 import { AccountForm } from '../features/accounts/AccountForm'
@@ -25,6 +25,7 @@ function Logo() {
 /** Sidebar on desktop, glass tab bar + floating "+" on phones. */
 export function AppShell() {
   const { t } = useTranslation()
+  const { pathname } = useLocation()
   useNetWorthSnapshot()
   useAutoRecurring()
   useReminders()
@@ -66,7 +67,15 @@ export function AppShell() {
       </aside>
 
       <main className="relative z-10 pb-36 lg:pb-10 lg:pl-72">
-        <Outlet />
+        {/* each screen gently fades and slides in (switched off with "reduce motion") */}
+        <motion.div
+          key={pathname}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <Outlet />
+        </motion.div>
       </main>
 
       {/* Mobile tab bar */}

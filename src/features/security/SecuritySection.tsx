@@ -16,7 +16,7 @@ type Step = 'current' | 'new' | 'confirm'
 const AUTO = [0, 1, 5, 15, 30]
 
 /** More → Security: turn the PIN on/off, change it, auto-lock time. */
-export function SecuritySection() {
+export function SecuritySection({ bare }: { bare?: boolean } = {}) {
   const { t } = useTranslation()
   const pin = useSetting('security.pin')
   const minutes = useSetting('security.autoLockMin')
@@ -25,7 +25,7 @@ export function SecuritySection() {
 
   return (
     <section>
-      <SectionTitle>{t('security.title')}</SectionTitle>
+      {!bare && <SectionTitle>{t('security.title')}</SectionTitle>}
       <GlassCard className="flex flex-col gap-4">
         <div className="flex items-center gap-3">
           <span

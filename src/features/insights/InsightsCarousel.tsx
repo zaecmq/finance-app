@@ -23,41 +23,45 @@ import { usePrefs } from '../../shared/prefs/store'
 import { useRates } from '../rates/useRates'
 import { computeInsights } from './insights'
 
-function Card({
+/** Small tile in the 2-column grid. */
+function Tile({
   icon: Icon,
   title,
   children,
   onClick,
   tone = 'accent',
+  wide,
 }: {
   icon: LucideIcon
   title: string
   children: ReactNode
   onClick?: () => void
   tone?: 'accent' | 'income' | 'expense'
+  wide?: boolean
 }) {
   const toneCls = {
     accent: 'text-lavender bg-accent/15',
     income: 'text-income bg-income/15',
     expense: 'text-expense bg-expense/15',
   }[tone]
+  const Tag = onClick ? 'button' : 'div'
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="glass flex w-[min(78vw,270px)] shrink-0 snap-start flex-col gap-2 rounded-3xl p-4 text-left lg:w-auto"
+    <Tag
+      {...(onClick ? { type: 'button' as const, onClick } : {})}
+      className={`glass flex min-w-0 flex-col gap-1.5 rounded-3xl p-3.5 text-left ${wide ? 'col-span-2' : ''}`}
     >
-      <span className="flex items-center gap-2 text-[13px] font-medium text-muted">
-        <span className={`grid size-8 place-items-center rounded-xl ${toneCls}`}>
-          <Icon size={16} aria-hidden />
+      <span className="flex min-w-0 items-center gap-2 text-xs font-medium text-muted">
+        <span className={`grid size-7 shrink-0 place-items-center rounded-lg ${toneCls}`}>
+          <Icon size={14} aria-hidden />
         </span>
-        {title}
+        <span className="truncate">{title}</span>
       </span>
       {children}
-    </button>
+    </Tag>
   )
 }
 
+/** This month at a glance: everything visible at once, no sideways scrolling. */
 export function InsightsCarousel() {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
@@ -81,7 +85,6 @@ export function InsightsCarousel() {
 
   const m = (v: number) =>
     hide ? '••••' : formatMoney(v, 'UAH', { lang, compactZeroFraction: true })
-  const big = 'tabular text-2xl font-bold tracking-tight'
   const periodLink = `/transactions?type=expense&from=${period.start.getTime()}&to=${period.end.getTime()}`
 
   if (r.count === 0) {
@@ -89,121 +92,162 @@ export function InsightsCarousel() {
   }
 
   const diff = r.spentPrev ? (r.spent - r.spentPrev) / r.spentPrev : null
+  const value = 'tabular text-lg font-bold tracking-tight'
+  const tiles: ReactNode[] = []
+
+  if (r.biggest)
+    tiles.push(
+      <Tile
+        key="big"
+        icon={Trophy}
+        title={t('insights.biggest')}
+        tone="expense"
+        onClick={() => editTx(r.biggest!.id)}
+      >
+        <span className={value}>{m(r.biggestUAH)}</span>
+        <span className="truncate text-xs text-muted">
+          {catName(r.biggest.categoryId ? cats.get(r.biggest.categoryId) : undefined)} ·{' '}
+          {format(r.biggest.date, 'd MMM', { locale: dfLocale(lang) })}
+        </span>
+      </Tile>,
+    )
+  if (r.weekdayAvg > 0 || r.weekendAvg > 0)
+    tiles.push(
+      <Tile key="wk" icon={PartyPopper} title={t('insights.weekend')}>
+        <span className={value}>
+          {r.weekdayAvg > 0 && r.weekendAvg > 0
+            ? `×${(r.weekendAvg / r.weekdayAvg).toLocaleString(lang, { maximumFractionDigits: 1 })}`
+            : m(r.weekendAvg || r.weekdayAvg)}
+        </span>
+        <span className="tabular truncate text-xs text-muted">
+          {m(Math.round(r.weekendAvg / 100) * 100)} / {m(Math.round(r.weekdayAvg / 100) * 100)}{' '}
+          {t('insights.perDayShort')}
+        </span>
+      </Tile>,
+    )
+  if (r.cashback > 0)
+    tiles.push(
+      <Tile key="cb" icon={BadgePercent} title={t('insights.cashbackShort')} tone="income">
+        <span className={`${value} text-income`}>+{m(r.cashback)}</span>
+        <span className="truncate text-xs text-muted">{t('insights.thisMonth')}</span>
+      </Tile>,
+    )
+  if (r.growth)
+    tiles.push(
+      <Tile key="gr" icon={TrendingUp} title={t('insights.growth')} tone="expense">
+        <span className="flex min-w-0 items-baseline gap-1.5">
+          <span className="truncate text-base font-bold">
+            {catName(r.growth.categoryId ? cats.get(r.growth.categoryId) : undefined)}
+          </span>
+          <span className="tabular shrink-0 text-sm font-semibold text-expense">
+            +{Math.round(r.growth.pct * 100)}%
+          </span>
+        </span>
+        <span className="tabular truncate text-xs text-muted">
+          {m(r.growth.previous)} → {m(r.growth.current)}
+        </span>
+      </Tile>,
+    )
+  else if (r.spentPrev > 0)
+    tiles.push(
+      <Tile key="gr" icon={TrendingDown} title={t('insights.growth')} tone="income">
+        <span className="text-sm font-semibold">{t('insights.noGrowth')}</span>
+      </Tile>,
+    )
+  // an odd last tile takes the whole row
+  const grid = tiles.map((tile, i) =>
+    i === tiles.length - 1 && tiles.length % 2 === 1 ? (
+      <div key={`w${i}`} className="col-span-2 grid">
+        {tile}
+      </div>
+    ) : (
+      tile
+    ),
+  )
+
+  const topTotal = r.top.reduce((s, x) => s + x.sum, 0)
 
   return (
-    <div className="-mx-4 flex items-start snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-3 lg:items-stretch lg:overflow-visible lg:px-0">
-      <Card
-        icon={CalendarRange}
-        title={t('insights.spentPeriod')}
+    <div className="flex flex-col gap-3">
+      {/* this month at a glance */}
+      <button
+        type="button"
         onClick={() => navigate(periodLink)}
+        className="glass flex flex-col gap-3 rounded-3xl p-4 text-left"
       >
-        <span className={big}>{m(r.spent)}</span>
-        <span className="text-sm text-muted">
+        <span className="flex items-center gap-2">
+          <span className="grid size-8 place-items-center rounded-xl bg-accent/15 text-lavender">
+            <CalendarRange size={16} aria-hidden />
+          </span>
+          <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-muted">
+            {t('insights.spentPeriod')}
+          </span>
           {diff !== null && (
-            <span className={diff > 0 ? 'text-expense' : 'text-income'}>
+            <span
+              className={`tabular shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${diff > 0 ? 'bg-expense/15 text-expense' : 'bg-income/15 text-income'}`}
+            >
               {diff > 0 ? '+' : ''}
-              {Math.round(diff * 100)}%{' '}
+              {Math.round(diff * 100)}% {t('insights.vsPrevShort')}
             </span>
           )}
-          {diff !== null ? t('insights.vsPrev') : t('insights.forecast', { value: m(r.projected) })}
         </span>
-      </Card>
-
-      {r.cashback > 0 && (
-        <Card icon={BadgePercent} title={t('insights.cashback')} tone="income">
-          <span className={`${big} text-income`}>+{m(r.cashback)}</span>
-          <span className="text-sm text-muted">{t('insights.cashbackHint')}</span>
-        </Card>
-      )}
-
-      <Card icon={Gauge} title={t('insights.avgDay')}>
-        <span className={big}>{m(r.avgPerDay)}</span>
-        <span className="text-sm text-muted">
-          {t('insights.forecast', { value: m(r.projected) })}
-        </span>
-      </Card>
-
-      {r.biggest && (
-        <Card
-          icon={Trophy}
-          title={t('insights.biggest')}
-          tone="expense"
-          onClick={() => editTx(r.biggest!.id)}
-        >
-          <span className={big}>{m(r.biggestUAH)}</span>
-          <span className="truncate text-sm text-muted">
-            {catName(r.biggest.categoryId ? cats.get(r.biggest.categoryId) : undefined)}
-            {r.biggest.note ? ` · ${r.biggest.note}` : ''} ·{' '}
-            {format(r.biggest.date, 'd MMM', { locale: dfLocale(lang) })}
+        <span className="tabular text-3xl font-bold tracking-tight">{m(r.spent)}</span>
+        <span className="grid grid-cols-2 gap-3 border-t border-line pt-3">
+          <span className="flex flex-col">
+            <span className="flex items-center gap-1.5 text-xs text-muted">
+              <Gauge size={13} aria-hidden />
+              {t('insights.avgDay')}
+            </span>
+            <span className="tabular font-semibold">{m(r.avgPerDay)}</span>
           </span>
-        </Card>
-      )}
+          <span className="flex flex-col">
+            <span className="text-xs text-muted">{t('insights.projected')}</span>
+            <span className="tabular font-semibold">{m(r.projected)}</span>
+          </span>
+        </span>
+      </button>
 
-      <Card icon={Flame} title={t('insights.top')}>
-        <span className="flex flex-col gap-2">
-          {r.top.map((x) => {
-            const c = x.categoryId ? cats.get(x.categoryId) : undefined
-            return (
-              <span key={x.categoryId ?? 'none'} className="flex flex-col gap-1">
-                <span className="flex justify-between gap-2 text-sm">
-                  <span className="truncate">{catName(c)}</span>
-                  <span className="tabular shrink-0 font-medium">{m(x.sum)}</span>
-                </span>
-                <span className="h-1.5 overflow-hidden rounded-full bg-surface-2">
+      {grid.length > 0 && <div className="grid grid-cols-2 gap-3">{grid}</div>}
+
+      {r.top.length > 0 && (
+        <div className="glass flex flex-col gap-3 rounded-3xl p-4">
+          <span className="flex items-center gap-2 text-[13px] font-medium text-muted">
+            <span className="grid size-8 place-items-center rounded-xl bg-accent/15 text-lavender">
+              <Flame size={16} aria-hidden />
+            </span>
+            {t('insights.top')}
+          </span>
+          {/* one segmented bar: share of each top category */}
+          <span className="flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-surface-2">
+            {r.top.map((x) => (
+              <span
+                key={x.categoryId ?? 'none'}
+                className="h-full first:rounded-l-full last:rounded-r-full"
+                style={{
+                  width: `${(x.sum / Math.max(1, topTotal)) * 100}%`,
+                  background:
+                    (x.categoryId ? cats.get(x.categoryId)?.color : undefined) ?? 'var(--accent)',
+                }}
+              />
+            ))}
+          </span>
+          <span className="flex flex-col gap-1.5">
+            {r.top.map((x) => {
+              const c = x.categoryId ? cats.get(x.categoryId) : undefined
+              return (
+                <span key={x.categoryId ?? 'none'} className="flex items-center gap-2 text-sm">
                   <span
-                    className="block h-full rounded-full"
-                    style={{
-                      width: `${Math.max(4, x.share * 100)}%`,
-                      background: c?.color ?? 'var(--accent)',
-                    }}
+                    className="size-2.5 shrink-0 rounded-full"
+                    style={{ background: c?.color ?? 'var(--accent)' }}
                   />
+                  <span className="min-w-0 flex-1 truncate">{catName(c)}</span>
+                  <span className="tabular text-xs text-muted">{Math.round(x.share * 100)}%</span>
+                  <span className="tabular w-24 shrink-0 text-right font-medium">{m(x.sum)}</span>
                 </span>
-              </span>
-            )
-          })}
-        </span>
-      </Card>
-
-      <Card icon={PartyPopper} title={t('insights.weekend')}>
-        <span className="flex items-end justify-between gap-3">
-          <span>
-            <span className="block text-xs text-muted">{t('insights.weekendDay')}</span>
-            <span className="tabular text-xl font-bold">{m(r.weekendAvg)}</span>
+              )
+            })}
           </span>
-          <span className="text-right">
-            <span className="block text-xs text-muted">{t('insights.weekdayDay')}</span>
-            <span className="tabular text-xl font-bold">{m(r.weekdayAvg)}</span>
-          </span>
-        </span>
-        {r.weekdayAvg > 0 && r.weekendAvg > 0 && (
-          <span className="text-sm text-muted">
-            {r.weekendAvg >= r.weekdayAvg
-              ? t('insights.weekendMore', {
-                  x: (r.weekendAvg / r.weekdayAvg).toLocaleString(lang, {
-                    maximumFractionDigits: 1,
-                  }),
-                })
-              : t('insights.weekendLess')}
-          </span>
-        )}
-      </Card>
-
-      {r.growth ? (
-        <Card icon={TrendingUp} title={t('insights.growth')} tone="expense">
-          <span className="truncate text-xl font-bold tracking-tight">
-            {catName(r.growth.categoryId ? cats.get(r.growth.categoryId) : undefined)}{' '}
-            <span className="text-expense">+{Math.round(r.growth.pct * 100)}%</span>
-          </span>
-          <span className="text-sm text-muted">
-            {m(r.growth.previous)} → {m(r.growth.current)}
-          </span>
-        </Card>
-      ) : (
-        r.spentPrev > 0 && (
-          <Card icon={TrendingDown} title={t('insights.growth')} tone="income">
-            <span className="text-base font-semibold">{t('insights.noGrowth')}</span>
-          </Card>
-        )
+        </div>
       )}
     </div>
   )

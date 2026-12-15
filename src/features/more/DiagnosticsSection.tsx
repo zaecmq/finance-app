@@ -28,7 +28,7 @@ async function environment(): Promise<string> {
   ].join('\n')
 }
 
-export function DiagnosticsSection() {
+export function DiagnosticsSection({ bare }: { bare?: boolean } = {}) {
   const { t } = useTranslation()
   const [errors, setErrors] = useState<LoggedError[]>(() => readErrors())
   const [env, setEnv] = useState('')
@@ -52,7 +52,7 @@ export function DiagnosticsSection() {
 
   return (
     <section className="lg:col-span-2">
-      <SectionTitle>{t('diag.title')}</SectionTitle>
+      {!bare && <SectionTitle>{t('diag.title')}</SectionTitle>}
       <GlassCard className="flex flex-col gap-3">
         <div className="flex items-center gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent/15 text-lavender">

@@ -10,7 +10,7 @@ import { useRates } from './useRates'
 
 const SHOWN = ['USD', 'EUR', 'PLN']
 
-export function RatesSection() {
+export function RatesSection({ bare }: { bare?: boolean } = {}) {
   const { t, i18n } = useTranslation()
   const { snapshot, source, fallback, loading, error, refresh } = useRates()
   const fmt = (v: number) =>
@@ -18,7 +18,7 @@ export function RatesSection() {
 
   return (
     <section>
-      <SectionTitle>{t('rates.title')}</SectionTitle>
+      {!bare && <SectionTitle>{t('rates.title')}</SectionTitle>}
       <GlassCard className="flex flex-col gap-3">
         <Segmented<RateSource>
           ariaLabel={t('rates.source')}

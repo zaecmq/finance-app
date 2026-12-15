@@ -5,9 +5,11 @@ import { HomePage } from '../features/home/HomePage'
 import { MorePage } from '../features/more/MorePage'
 import { PaymentsPage } from '../features/payments/PaymentsPage'
 import { WishlistPage } from '../features/wishlist/WishlistPage'
+import { SettingsPage } from '../features/settings/SettingsPage'
 import { SavingsPage } from '../features/savings/SavingsPage'
 import { TransactionsPage } from '../features/transactions/TransactionsPage'
 import { useApplyPrefs } from '../shared/prefs/useApplyPrefs'
+import { MotionConfig } from 'motion/react'
 import { lazy, Suspense } from 'react'
 import { AppShell } from './AppShell'
 
@@ -21,30 +23,34 @@ import { LockGate } from '../features/security/LockGate'
 export function App() {
   useApplyPrefs()
   return (
-    <LockGate>
-      <HashRouter>
-        <Routes>
-          <Route element={<AppShell />}>
-            <Route index element={<HomePage />} />
-            <Route path="transactions" element={<TransactionsPage />} />
-            <Route path="savings" element={<SavingsPage />} />
-            <Route
-              path="analytics"
-              element={
-                <Suspense fallback={null}>
-                  <AnalyticsPage />
-                </Suspense>
-              }
-            />
-            <Route path="more" element={<MorePage />} />
-            <Route path="accounts" element={<AccountsPage />} />
-            <Route path="categories" element={<CategoriesPage />} />
-            <Route path="payments" element={<PaymentsPage />} />
-            <Route path="wishlist" element={<WishlistPage />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Route>
-        </Routes>
-      </HashRouter>
-    </LockGate>
+    <MotionConfig reducedMotion="user">
+      <LockGate>
+        <HashRouter>
+          <Routes>
+            <Route element={<AppShell />}>
+              <Route index element={<HomePage />} />
+              <Route path="transactions" element={<TransactionsPage />} />
+              <Route path="savings" element={<SavingsPage />} />
+              <Route
+                path="analytics"
+                element={
+                  <Suspense fallback={null}>
+                    <AnalyticsPage />
+                  </Suspense>
+                }
+              />
+              <Route path="more" element={<MorePage />} />
+              <Route path="accounts" element={<AccountsPage />} />
+              <Route path="categories" element={<CategoriesPage />} />
+              <Route path="payments" element={<PaymentsPage />} />
+              <Route path="wishlist" element={<WishlistPage />} />
+              <Route path="settings" element={<SettingsPage />} />
+              <Route path="settings/:section" element={<SettingsPage />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
+          </Routes>
+        </HashRouter>
+      </LockGate>
+    </MotionConfig>
   )
 }

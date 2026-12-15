@@ -39,7 +39,7 @@ async function downloadBackup(prefix?: string) {
   downloadFile(backupFileName(prefix), JSON.stringify(b), 'application/json')
 }
 
-export function DataSection() {
+export function DataSection({ bare }: { bare?: boolean } = {}) {
   const { t } = useTranslation()
   const lang = i18n.language
   const catName = useCategoryName()
@@ -102,7 +102,7 @@ export function DataSection() {
 
   return (
     <section>
-      <SectionTitle>{t('data.title')}</SectionTitle>
+      {!bare && <SectionTitle>{t('data.title')}</SectionTitle>}
       <GlassCard padded={false} className="p-2">
         <ListRow
           icon={rowIcon(Download)}

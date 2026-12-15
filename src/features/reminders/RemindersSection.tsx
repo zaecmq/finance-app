@@ -15,7 +15,7 @@ type Kind = 'recurring' | 'loans' | 'debts' | 'savings' | 'daily'
 const KINDS: Kind[] = ['recurring', 'loans', 'debts', 'savings', 'daily']
 
 /** More → Reminders: what to remind about and when, with honest limits of a PWA. */
-export function RemindersSection() {
+export function RemindersSection({ bare }: { bare?: boolean } = {}) {
   const { t, i18n } = useTranslation()
   const enabled = useSetting('reminders.enabled')
   const prefs = useSetting('reminders.prefs')
@@ -51,7 +51,7 @@ export function RemindersSection() {
 
   return (
     <section>
-      <SectionTitle>{t('reminders.title')}</SectionTitle>
+      {!bare && <SectionTitle>{t('reminders.title')}</SectionTitle>}
       <GlassCard className="flex flex-col gap-4">
         <div className="flex items-center gap-3">
           <span

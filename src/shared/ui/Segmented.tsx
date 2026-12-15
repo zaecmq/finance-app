@@ -1,5 +1,5 @@
 import { motion } from 'motion/react'
-import { useId } from 'react'
+import { useState } from 'react'
 import { haptic } from '../lib/haptic'
 
 interface Option<T extends string> {
@@ -23,7 +23,9 @@ export function Segmented<T extends string>({
   ariaLabel,
   size = 'md',
 }: Props<T>) {
-  const id = useId()
+  // a fresh id per mounted control: useId() repeats for controls at the same place on different
+  // pages, and the shared layout animation then made the highlight "fly" between pages
+  const [id] = useState(() => Math.random().toString(36).slice(2))
   return (
     <div
       role="radiogroup"

@@ -74,7 +74,7 @@ export function AmountPad({
               onChange('')
             }
           }}
-          className="tabular grid h-14 touch-none place-items-center rounded-2xl bg-surface-2/70 text-2xl font-medium ring-1 ring-line transition-colors select-none active:bg-accent/25"
+          className="tabular grid h-12 touch-none place-items-center rounded-2xl bg-surface-2/70 text-2xl font-medium ring-1 ring-line transition-colors select-none active:bg-accent/25"
         >
           {k === 'del' ? <Delete size={24} aria-hidden /> : k}
         </button>
