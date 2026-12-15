@@ -949,7 +949,13 @@ export function HoldingForm() {
   }
 
   return (
-    <Sheet open={formOpen} onClose={closeForm} title={title} leading={back}>
+    <Sheet
+      open={formOpen}
+      onClose={closeForm}
+      title={title}
+      leading={back}
+      onBack={back ? () => setKind(null) : undefined}
+    >
       <form
         className="flex flex-col gap-5"
         onSubmit={(e) => {

@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { X } from 'lucide-react'
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
+import { closeBackEntry, openBackEntry } from './backStack'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 
@@ -11,11 +12,37 @@ interface Props {
   children: ReactNode
   /** optional element left of the title (e.g. back button) */
   leading?: ReactNode
+  /** phone "back" inside the sheet (e.g. from a sub-view to the main one); omit to close */
+  onBack?: () => void
 }
 
 /** Bottom sheet on phones, centred dialog on wide screens. */
-export function Sheet({ open, onClose, title, children, leading }: Props) {
+export function Sheet({ open, onClose, title, children, leading, onBack }: Props) {
   const { t } = useTranslation()
+  const onCloseRef = useRef(onClose)
+  const onBackRef = useRef(onBack)
+
+  // keep the latest handlers for the back gesture
+  useEffect(() => {
+    onCloseRef.current = onClose
+    onBackRef.current = onBack
+  })
+
+  // phone "back" closes this sheet (or steps back inside it) instead of leaving the page
+  useEffect(() => {
+    if (!open) return
+    const id = openBackEntry(
+      () => onCloseRef.current(),
+      () => {
+        if (!onBackRef.current) return false
+        onBackRef.current()
+        return true
+      },
+    )
+    return () => {
+      closeBackEntry(id)
+    }
+  }, [open])
 
   useEffect(() => {
     if (!open) return

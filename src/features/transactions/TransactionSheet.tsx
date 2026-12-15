@@ -861,7 +861,15 @@ export function TransactionSheet() {
 
   return (
     <>
-      <Sheet open={sheet.open} onClose={sheet.hide} title={title} leading={back}>
+      <Sheet
+        open={sheet.open}
+        onClose={sheet.hide}
+        title={title}
+        leading={back}
+        onBack={
+          view !== 'main' ? () => (parentView ? setParentView(null) : setView('main')) : undefined
+        }
+      >
         {view === 'main' && mainView()}
         {view === 'category' && categoryGrid()}
         {view === 'from' && accountList(setAccountId)}
