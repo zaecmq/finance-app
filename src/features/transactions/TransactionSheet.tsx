@@ -837,16 +837,24 @@ export function TransactionSheet() {
           decimals={decimalsOf(active === 'toAmount' ? toCurrency : currency)}
           enabled={sheet.open && view === 'main'}
         />
+      </div>
+    )
+  }
 
+  const footer =
+    view === 'main' ? (
+      <div className="flex gap-2">
         {editing && (
-          <PrimaryButton tone="danger" onClick={() => setConfirmDelete(true)}>
-            <Trash2 size={18} />
-            {t('common.delete')}
-          </PrimaryButton>
+          <button
+            type="button"
+            onClick={() => setConfirmDelete(true)}
+            aria-label={t('common.delete')}
+            className="grid size-12 shrink-0 place-items-center rounded-2xl bg-expense/12 text-expense ring-1 ring-expense/30 hover:bg-expense/20"
+          >
+            <Trash2 size={20} />
+          </button>
         )}
-
-        {/* the main button always stays on screen, even when the form is taller than the sheet */}
-        <div className="sticky -bottom-[calc(env(safe-area-inset-bottom)+24px)] z-10 -mx-5 -mb-[calc(env(safe-area-inset-bottom)+24px)] bg-gradient-to-t from-surface from-70% to-transparent px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+20px)] sm:-bottom-6 sm:-mb-6 sm:pb-5">
+        <div className="min-w-0 flex-1">
           {isTransfer || draftMode ? (
             <PrimaryButton disabled={!canContinue} onClick={() => void save()}>
               <Check size={18} />
@@ -860,8 +868,7 @@ export function TransactionSheet() {
           )}
         </div>
       </div>
-    )
-  }
+    ) : undefined
 
   return (
     <>
@@ -870,6 +877,7 @@ export function TransactionSheet() {
         onClose={sheet.hide}
         title={title}
         leading={back}
+        footer={footer}
         onBack={
           view !== 'main' ? () => (parentView ? setParentView(null) : setView('main')) : undefined
         }

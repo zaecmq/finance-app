@@ -4,12 +4,15 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAccounts, useBalances, useTransactions } from '../../shared/data/hooks'
 import { dfLocale } from '../../shared/lib/dates'
+import { convert } from '../../shared/lib/rates'
+import { usePrefs } from '../../shared/prefs/store'
 import { SectionTitle } from '../../shared/ui/GlassCard'
 import { Page } from '../../shared/ui/Page'
 import { totalIn } from '../accounts/balances'
 import { useDebts, useLoans, useRecurring } from '../payments/hooks'
 import { useRates } from '../rates/useRates'
 import { useHoldingStates } from '../savings/hooks'
+import { AccountSwitch } from '../transactions/AccountSwitch'
 import { forecastMonthEnd } from './calc'
 import { CalendarView } from './CalendarView'
 import { CategoryBreakdown } from './CategoryBreakdown'
@@ -21,27 +24,62 @@ export function AnalyticsPage() {
   const lang = i18n.language
   const [now] = useState(() => Date.now())
   const [month, setMonth] = useState(() => startOfMonth(now).getTime())
-  const txs = useTransactions()
-  const accounts = useAccounts()
-  const balances = useBalances(accounts, txs)
+  const allTxs = useTransactions()
+  const allAccounts = useAccounts()
+  const balances = useBalances(allAccounts, allTxs)
   const { rates } = useRates()
-  const recurring = useRecurring()
-  const loans = useLoans()
-  const debts = useDebts()
+  const allRecurring = useRecurring()
+  const allLoans = useLoans()
+  const allDebts = useDebts()
   const { items } = useHoldingStates(now)
-  const total = totalIn('UAH', accounts, balances, rates).total
+  const { analyticsAccountId, setAnalyticsAccountId } = usePrefs()
+
+  // one account picked → every block looks only at that account
+  const sel = analyticsAccountId
+    ? allAccounts.find((a) => a.id === analyticsAccountId && !a.deletedAt)
+    : undefined
+  const selId = sel?.id
+  const txs = useMemo(
+    () => (selId ? allTxs.filter((x) => x.accountId === selId || x.toAccountId === selId) : allTxs),
+    [allTxs, selId],
+  )
+  // income / expense of the account itself (a transfer in is not its spending)
+  const ownTxs = useMemo(
+    () => (selId ? txs.filter((x) => x.accountId === selId) : txs),
+    [txs, selId],
+  )
+  const recurring = useMemo(
+    () => (selId ? allRecurring.filter((r) => r.accountId === selId) : allRecurring),
+    [allRecurring, selId],
+  )
+  const loans = useMemo(
+    () => (selId ? allLoans.filter((l) => l.accountId === selId) : allLoans),
+    [allLoans, selId],
+  )
+  const debts = useMemo(
+    () => (selId ? allDebts.filter((d) => d.accountId === selId) : allDebts),
+    [allDebts, selId],
+  )
+  const accounts = useMemo(
+    () => (sel ? [{ ...sel, includeInTotal: true, archived: false }] : allAccounts),
+    [sel, allAccounts],
+  )
+  const total = sel
+    ? (convert(balances.get(sel.id) ?? 0, sel.currency, 'UAH', rates) ?? 0)
+    : totalIn('UAH', allAccounts, balances, rates).total
   const isCurrent = isSameMonth(month, now)
 
   const forecast = useMemo(
-    () => forecastMonthEnd({ balance: total, txs, recurring, loans, rates, now }),
-    [total, txs, recurring, loans, rates, now],
+    () => forecastMonthEnd({ balance: total, txs: ownTxs, recurring, loans, rates, now }),
+    [total, ownTxs, recurring, loans, rates, now],
   )
   const calData = useMemo(
     () => ({
       recurring,
       loans,
       debts,
-      payouts: items
+      // savings payouts are not tied to one card → only in the "all accounts" view
+      payouts: (selId ? [] : items)
         .filter((x) => !x.holding.archived && !x.holding.deletedAt)
         .flatMap(({ holding, state }) =>
           state.events
@@ -55,7 +93,7 @@ export function AnalyticsPage() {
             })),
         ),
     }),
-    [recurring, loans, debts, items],
+    [recurring, loans, debts, items, selId],
   )
   const monthEnd = addMonths(month, 1).getTime()
   const label = format(month, 'LLLL yyyy', { locale: dfLocale(lang) })
@@ -83,7 +121,9 @@ export function AnalyticsPage() {
     </div>
   )
 
-  if (txs.length === 0 && accounts.length === 0) {
+  const switcher = <AccountSwitch value={selId} onChange={setAnalyticsAccountId} />
+
+  if (allTxs.length === 0 && allAccounts.length === 0) {
     return (
       <Page title={t('analytics.title')}>
         <p className="py-16 text-center text-muted">{t('analytics.empty')}</p>
@@ -92,26 +132,32 @@ export function AnalyticsPage() {
   }
 
   return (
-    <Page title={t('analytics.title')}>
+    <Page title={t('analytics.title')} action={switcher}>
       <div className="grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
         <div className="flex flex-col gap-5">
           {isCurrent && <ForecastCard f={forecast} />}
 
           <section>
             <SectionTitle action={nav}>{t('analytics.whereMoney')}</SectionTitle>
-            <CategoryBreakdown txs={txs} rates={rates} from={month} to={monthEnd} />
+            <CategoryBreakdown
+              key={selId ?? 'all'}
+              txs={ownTxs}
+              rates={rates}
+              from={month}
+              to={monthEnd}
+            />
           </section>
 
           <section>
             <SectionTitle>{t('analytics.calendar')}</SectionTitle>
-            <CalendarView month={month} txs={txs} rates={rates} data={calData} now={now} />
+            <CalendarView month={month} txs={ownTxs} rates={rates} data={calData} now={now} />
           </section>
         </div>
 
         <div className="flex flex-col gap-5">
-          <MonthlyChart txs={txs} rates={rates} now={now} />
+          <MonthlyChart key={selId ?? 'all'} txs={ownTxs} rates={rates} now={now} />
           <BalanceChart accounts={accounts} total={total} txs={txs} rates={rates} now={now} />
-          <NetWorthChart />
+          {!selId && <NetWorthChart />}
         </div>
       </div>
     </Page>

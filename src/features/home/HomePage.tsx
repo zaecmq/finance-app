@@ -9,10 +9,11 @@ import {
   FlaskConical,
   PencilLine,
   Plus,
+  SlidersHorizontal,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useAccountSheet, useQuickSheet, useTxSheet } from '../../app/nav'
 import { UpcomingHomeCard } from '../payments/PaymentsPage'
 import {
@@ -26,6 +27,7 @@ import {
 } from '../../shared/data/hooks'
 import { db } from '../../shared/db/db'
 import { DISPLAY_CURRENCIES, formatMoney, type CurrencyCode } from '../../shared/lib/money'
+import { convert } from '../../shared/lib/rates'
 import { usePrefs } from '../../shared/prefs/store'
 import { IconBadge, PrimaryButton } from '../../shared/ui/Field'
 import { GlassCard, SectionTitle } from '../../shared/ui/GlassCard'
@@ -39,6 +41,7 @@ import { fillDemoData } from '../backup/demo'
 import { InsightsCarousel } from '../insights/InsightsCarousel'
 import { SavingsHomeCard } from '../savings/SavingsHomeCard'
 import { useRates } from '../rates/useRates'
+import { AccountPickerSheet } from '../transactions/AccountSwitch'
 import { TransactionRow } from '../transactions/TransactionList'
 
 const seeAll = 'text-sm font-medium text-lavender'
@@ -46,8 +49,14 @@ const seeAll = 'text-sm font-medium text-lavender'
 export function HomePage() {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
-  const navigate = useNavigate()
-  const { hideAmounts, toggleHideAmounts, displayCurrency, setDisplayCurrency } = usePrefs()
+  const {
+    hideAmounts,
+    toggleHideAmounts,
+    displayCurrency,
+    setDisplayCurrency,
+    homeAccountId,
+    setHomeAccountId,
+  } = usePrefs()
   const showTx = useTxSheet((s) => s.show)
   const showAccount = useAccountSheet((s) => s.show)
   const showQuick = useQuickSheet((s) => s.show)
@@ -61,8 +70,21 @@ export function HomePage() {
   const balances = useBalances(allAccounts, txs)
   const { rates } = useRates()
   const [includeOpen, setIncludeOpen] = useState(false)
+  const [pickOpen, setPickOpen] = useState(false)
+
+  // which balance Home is about: the total (undefined) or one account
+  const selected = homeAccountId ? accounts.find((a) => a.id === homeAccountId) : undefined
+  const selId = selected?.id
+  const shownTxs = selId
+    ? txs.filter((tx) => tx.accountId === selId || tx.toAccountId === selId)
+    : txs
 
   const { total, missing } = totalIn(displayCurrency, accounts, balances, rates)
+  const selBalance = selected ? (balances.get(selected.id) ?? 0) : 0
+  const selApprox =
+    selected && selected.currency !== displayCurrency
+      ? convert(selBalance, selected.currency, displayCurrency, rates)
+      : null
   const money = (minor: number, cur: string = displayCurrency) =>
     hideAmounts ? '••••' : formatMoney(minor, cur, { lang, compactZeroFraction: true })
 
@@ -86,11 +108,13 @@ export function HomePage() {
           <div className="mb-1 flex items-center gap-1 text-sm text-muted">
             <button
               type="button"
-              onClick={() => accounts.length && setIncludeOpen(true)}
-              className="flex min-h-11 items-center gap-1 rounded-full px-2 hover:text-text"
+              onClick={() => accounts.length && setPickOpen(true)}
+              aria-label={t('home.pickBalance')}
+              className="flex min-h-11 max-w-[70vw] items-center gap-1.5 rounded-full px-2 hover:text-text"
             >
-              {t('home.totalBalance')}
-              {accounts.length > 0 && <ChevronDown size={16} aria-hidden />}
+              {selected && <IconBadge icon={selected.icon} color={selected.color} size={22} />}
+              <span className="truncate">{selected?.name ?? t('home.totalBalance')}</span>
+              {accounts.length > 0 && <ChevronDown size={16} className="shrink-0" aria-hidden />}
             </button>
             <button
               type="button"
@@ -102,19 +126,24 @@ export function HomePage() {
             </button>
           </div>
           <motion.p
-            key={`${displayCurrency}-${hideAmounts}`}
+            key={`${displayCurrency}-${hideAmounts}-${selId ?? 'all'}`}
             initial={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
             className="tabular max-w-full truncate text-[48px] leading-none font-bold tracking-tight sm:text-[64px]"
           >
-            {money(total)}
+            {selected ? money(selBalance, selected.currency) : money(total)}
           </motion.p>
-          {missing.length > 0 && (
+          {selApprox !== null && (
+            <p className="tabular mt-2 text-sm text-muted">≈ {money(selApprox)}</p>
+          )}
+          {!selected && missing.length > 0 && (
             <p className="mt-2 text-xs text-muted">
               {t('home.missingRates', { list: missing.join(', ') })}
             </p>
           )}
-          <div className="mt-5 w-56">
+          <div
+            className={`mt-5 w-56 ${selected && selected.currency === displayCurrency ? 'invisible' : ''}`}
+          >
             <Segmented<CurrencyCode>
               size="sm"
               ariaLabel={t('home.displayCurrency')}
@@ -128,18 +157,18 @@ export function HomePage() {
               icon={ArrowUpRight}
               label={t('actions.expense')}
               tone="expense"
-              onClick={() => showTx('expense')}
+              onClick={() => showTx('expense', selId)}
             />
             <RoundAction
               icon={ArrowDownLeft}
               label={t('actions.income')}
               tone="income"
-              onClick={() => showTx('income')}
+              onClick={() => showTx('income', selId)}
             />
             <RoundAction
               icon={ArrowLeftRight}
               label={t('actions.transfer')}
-              onClick={() => showTx('transfer')}
+              onClick={() => showTx('transfer', selId)}
             />
           </div>
           {accounts.length > 0 && (
@@ -194,8 +223,11 @@ export function HomePage() {
                 <button
                   key={a.id}
                   type="button"
-                  onClick={() => navigate(`/transactions?account=${a.id}`)}
-                  className={`glass flex w-40 shrink-0 snap-start flex-col gap-3 rounded-3xl p-3.5 text-left ${a.includeInTotal ? '' : 'opacity-60'}`}
+                  onClick={() => setHomeAccountId(selId === a.id ? undefined : a.id)}
+                  aria-pressed={selId === a.id}
+                  className={`glass flex w-40 shrink-0 snap-start flex-col gap-3 rounded-3xl p-3.5 text-left transition-shadow ${
+                    selId === a.id ? 'outline-2 -outline-offset-2 outline-accent' : a.includeInTotal ? '' : 'opacity-60'
+                  }`}
                 >
                   <IconBadge icon={a.icon} color={a.color} size={36} />
                   <span className="min-w-0">
@@ -206,24 +238,15 @@ export function HomePage() {
                   </span>
                 </button>
               ))}
-              <button
-                type="button"
-                onClick={() => showAccount()}
-                aria-label={t('accounts.new')}
-                className="flex w-24 shrink-0 flex-col items-center justify-center gap-2 rounded-3xl border border-dashed border-line text-muted hover:text-text"
-              >
-                <Plus size={22} />
-                <span className="text-xs">{t('accounts.add')}</span>
-              </button>
             </div>
           </section>
         )}
 
         {/* Insights */}
-        {txs.length > 0 && (
+        {shownTxs.length > 0 && (
           <section className="min-w-0 lg:col-span-2">
             <SectionTitle>{t('insights.title')}</SectionTitle>
-            <InsightsCarousel />
+            <InsightsCarousel key={selId ?? 'all'} accountId={selId} />
           </section>
         )}
 
@@ -235,8 +258,11 @@ export function HomePage() {
         <section>
           <SectionTitle
             action={
-              txs.length > 0 && (
-                <Link to="/transactions" className={seeAll}>
+              shownTxs.length > 0 && (
+                <Link
+                  to={selId ? `/transactions?account=${selId}` : '/transactions'}
+                  className={seeAll}
+                >
                   {t('common.all')}
                 </Link>
               )
@@ -245,16 +271,37 @@ export function HomePage() {
             {t('home.recent')}
           </SectionTitle>
           <GlassCard padded={false} className="p-2">
-            {txs.length === 0 ? (
+            {shownTxs.length === 0 ? (
               <p className="px-3 py-8 text-center text-sm text-muted">
                 {t('home.noTransactionsHint')}
               </p>
             ) : (
-              txs.slice(0, 7).map((tx) => <TransactionRow key={tx.id} tx={tx} ctx={ctx} />)
+              shownTxs.slice(0, 7).map((tx) => <TransactionRow key={tx.id} tx={tx} ctx={ctx} />)
             )}
           </GlassCard>
         </section>
       </div>
+      <AccountPickerSheet
+        open={pickOpen}
+        onClose={() => setPickOpen(false)}
+        value={selId}
+        onChange={setHomeAccountId}
+        title={t('home.pickBalance')}
+        allLabel={t('home.totalBalance')}
+        footer={
+          <button
+            type="button"
+            onClick={() => {
+              setPickOpen(false)
+              setIncludeOpen(true)
+            }}
+            className="mt-3 flex min-h-12 w-full items-center gap-3 rounded-2xl px-3 text-left text-sm text-muted ring-1 ring-line hover:text-text"
+          >
+            <SlidersHorizontal size={18} className="shrink-0 text-lavender" aria-hidden />
+            <span className="min-w-0 flex-1">{t('home.chooseBalance')}</span>
+          </button>
+        }
+      />
       <IncludeInTotalSheet open={includeOpen} onClose={() => setIncludeOpen(false)} />
     </Page>
   )

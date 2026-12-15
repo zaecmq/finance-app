@@ -3,7 +3,6 @@ import {
   CalendarClock,
   CheckCircle2,
   ChevronRight,
-  Coins,
   DatabaseBackup,
   Download,
   Info,
@@ -33,11 +32,10 @@ import { RatesSection } from '../rates/RatesSection'
 import { RemindersSection } from '../reminders/RemindersSection'
 import { SecuritySection } from '../security/SecuritySection'
 
-type SectionId = 'appearance' | 'money' | 'reminders' | 'security' | 'data' | 'about'
+type SectionId = 'appearance' | 'reminders' | 'security' | 'data' | 'about'
 
 const META: Record<SectionId, { icon: LucideIcon; color: string }> = {
   appearance: { icon: Palette, color: '#A78BFA' },
-  money: { icon: Coins, color: '#F59E0B' },
   reminders: { icon: Bell, color: '#F472B6' },
   security: { icon: Lock, color: '#22C55E' },
   data: { icon: DatabaseBackup, color: '#38BDF8' },
@@ -77,6 +75,8 @@ function NavRow({ id, title, value }: { id: SectionId; title: string; value?: Re
 /** Settings: a short list of groups; each opens its own screen. */
 export function SettingsPage() {
   const { section } = useParams<{ section?: SectionId }>()
+  // "Currencies & budget" moved to More
+  if ((section as string) === 'money') return <Navigate to="/money" replace />
   if (section)
     return section in META ? <SettingsSection id={section} /> : <Navigate to="/settings" replace />
   return <SettingsHub />
@@ -84,9 +84,7 @@ export function SettingsPage() {
 
 function SettingsHub() {
   const { t } = useTranslation()
-  const { theme, language, glass, displayCurrency } = usePrefs()
-  const source = useSetting('rates.source')
-  const startDay = useSetting('period.startDay')
+  const { theme, language, glass } = usePrefs()
   const reminders = useSetting('reminders.enabled')
   const pin = useSetting('security.pin')
   const lastBackup = useSetting('backup.lastExportAt')
@@ -110,15 +108,6 @@ function SettingsHub() {
                 themeName,
                 langName,
                 glass ? t('settings.glassOn') : t('settings.glassOff'),
-              ].join(' · ')}
-            />
-            <NavRow
-              id="money"
-              title={t('settings.money')}
-              value={[
-                source === 'mono' ? 'Monobank' : t('settings.nbu'),
-                displayCurrency,
-                t('settings.monthFrom', { day: startDay }),
               ].join(' · ')}
             />
           </GlassCard>
@@ -167,7 +156,6 @@ function SettingsSection({ id }: { id: SectionId }) {
   const { t } = useTranslation()
   const title = {
     appearance: t('settings.appearance'),
-    money: t('settings.money'),
     reminders: t('reminders.title'),
     security: t('security.pin'),
     data: t('settings.data'),
@@ -177,12 +165,6 @@ function SettingsSection({ id }: { id: SectionId }) {
     <Page title={title} back="/settings">
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
         {id === 'appearance' && <Appearance />}
-        {id === 'money' && (
-          <>
-            <RatesSection bare />
-            <PeriodStart />
-          </>
-        )}
         {id === 'reminders' && <RemindersSection bare />}
         {id === 'security' && <SecuritySection bare />}
         {id === 'data' && (
@@ -261,6 +243,32 @@ function Appearance() {
       </Row>
     </GlassCard>
   )
+}
+
+/** Currencies & budget (rates source, display currency, month start) — opened from More. */
+export function MoneyPage() {
+  const { t } = useTranslation()
+  return (
+    <Page title={t('settings.money')} back="/more">
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
+        <RatesSection bare />
+        <PeriodStart />
+      </div>
+    </Page>
+  )
+}
+
+/** One-line summary for the row in More. */
+export function useMoneySummary() {
+  const { t } = useTranslation()
+  const displayCurrency = usePrefs((s) => s.displayCurrency)
+  const source = useSetting('rates.source')
+  const startDay = useSetting('period.startDay')
+  return [
+    source === 'mono' ? 'Monobank' : t('settings.nbu'),
+    displayCurrency,
+    t('settings.monthFrom', { day: startDay }),
+  ].join(' · ')
 }
 
 function PeriodStart() {

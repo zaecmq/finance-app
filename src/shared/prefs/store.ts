@@ -16,11 +16,17 @@ interface PrefsState {
   glass: boolean
   hideAmounts: boolean
   displayCurrency: CurrencyCode
+  /** account picked on Home (undefined = total balance) */
+  homeAccountId?: string
+  /** account picked in Analytics (undefined = all accounts) */
+  analyticsAccountId?: string
   setTheme: (t: ThemeMode) => void
   setLanguage: (l: Language) => void
   setGlass: (g: boolean) => void
   toggleHideAmounts: () => void
   setDisplayCurrency: (c: CurrencyCode) => void
+  setHomeAccountId: (id: string | undefined) => void
+  setAnalyticsAccountId: (id: string | undefined) => void
 }
 
 export const usePrefs = create<PrefsState>()(
@@ -36,6 +42,8 @@ export const usePrefs = create<PrefsState>()(
       setGlass: (glass) => set({ glass }),
       toggleHideAmounts: () => set((s) => ({ hideAmounts: !s.hideAmounts })),
       setDisplayCurrency: (displayCurrency) => set({ displayCurrency }),
+      setHomeAccountId: (homeAccountId) => set({ homeAccountId }),
+      setAnalyticsAccountId: (analyticsAccountId) => set({ analyticsAccountId }),
     }),
     { name: 'ui-prefs', version: 1 },
   ),

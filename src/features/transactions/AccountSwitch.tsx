@@ -10,16 +10,23 @@ import { Sheet } from '../../shared/ui/Sheet'
 import { totalIn } from '../accounts/balances'
 import { useRates } from '../rates/useRates'
 
-/**
- * Top-right of the operations list: which balance you are looking at (all accounts or one),
- * with its current amount. Tap → pick another account in one step.
- */
-export function AccountSwitch({
+/** Sheet: "all accounts" or one account, each with its balance. Shared by Operations, Home and Analytics. */
+export function AccountPickerSheet({
+  open,
+  onClose,
   value,
   onChange,
+  title,
+  allLabel,
+  footer,
 }: {
+  open: boolean
+  onClose: () => void
   value: string | undefined
   onChange: (id: string | undefined) => void
+  title?: string
+  allLabel?: string
+  footer?: ReactNode
 }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
@@ -27,9 +34,7 @@ export function AccountSwitch({
   const all = useAccounts()
   const balances = useBalances(all, useTransactions())
   const { rates } = useRates()
-  const [open, setOpen] = useState(false)
   const accounts = all.filter((a) => !a.archived || a.id === value)
-  const selected = value ? all.find((a) => a.id === value) : undefined
   const total = totalIn(
     displayCurrency,
     accounts.filter((a) => !a.archived),
@@ -42,7 +47,7 @@ export function AccountSwitch({
   const pick = (id: string | undefined) => {
     haptic(5)
     onChange(id)
-    setOpen(false)
+    onClose()
   }
 
   const row = (id: string | undefined, icon: ReactNode, name: string, amount: string) => {
@@ -65,6 +70,57 @@ export function AccountSwitch({
       </button>
     )
   }
+
+  return (
+    <Sheet open={open} onClose={onClose} title={title ?? t('transactions.whichBalance')}>
+      <div className="flex flex-col gap-1">
+        {row(
+          undefined,
+          <IconBadge icon={Layers} color="#A78BFA" size={40} />,
+          allLabel ?? t('transactions.allAccounts'),
+          m(total, displayCurrency),
+        )}
+        {accounts.map((a) =>
+          row(
+            a.id,
+            <IconBadge icon={a.icon} color={a.color} size={40} />,
+            a.name,
+            m(balances.get(a.id) ?? 0, a.currency),
+          ),
+        )}
+      </div>
+      {footer}
+    </Sheet>
+  )
+}
+
+/**
+ * Top-right of the operations list: which balance you are looking at (all accounts or one),
+ * with its current amount. Tap → pick another account in one step.
+ */
+export function AccountSwitch({
+  value,
+  onChange,
+}: {
+  value: string | undefined
+  onChange: (id: string | undefined) => void
+}) {
+  const { t, i18n } = useTranslation()
+  const lang = i18n.language
+  const { hideAmounts: hide, displayCurrency } = usePrefs()
+  const all = useAccounts()
+  const balances = useBalances(all, useTransactions())
+  const { rates } = useRates()
+  const [open, setOpen] = useState(false)
+  const selected = value ? all.find((a) => a.id === value) : undefined
+  const total = totalIn(
+    displayCurrency,
+    all.filter((a) => !a.archived),
+    balances,
+    rates,
+  ).total
+  const m = (v: number, cur: string) =>
+    hide ? '••••' : formatMoney(v, cur, { lang, compactZeroFraction: true })
 
   return (
     <>
@@ -91,25 +147,12 @@ export function AccountSwitch({
         </span>
         <ChevronDown size={16} className="shrink-0 text-muted" aria-hidden />
       </button>
-
-      <Sheet open={open} onClose={() => setOpen(false)} title={t('transactions.whichBalance')}>
-        <div className="flex flex-col gap-1">
-          {row(
-            undefined,
-            <IconBadge icon={Layers} color="#A78BFA" size={40} />,
-            t('transactions.allAccounts'),
-            m(total, displayCurrency),
-          )}
-          {accounts.map((a) =>
-            row(
-              a.id,
-              <IconBadge icon={a.icon} color={a.color} size={40} />,
-              a.name,
-              m(balances.get(a.id) ?? 0, a.currency),
-            ),
-          )}
-        </div>
-      </Sheet>
+      <AccountPickerSheet
+        open={open}
+        onClose={() => setOpen(false)}
+        value={value}
+        onChange={onChange}
+      />
     </>
   )
 }

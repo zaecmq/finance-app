@@ -62,11 +62,16 @@ function Tile({
 }
 
 /** This month at a glance: everything visible at once, no sideways scrolling. */
-export function InsightsCarousel() {
+export function InsightsCarousel({ accountId }: { accountId?: string } = {}) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const navigate = useNavigate()
-  const txs = useTransactions()
+  const allTxs = useTransactions()
+  // one account selected on Home → only its own operations count
+  const txs = useMemo(
+    () => (accountId ? allTxs.filter((tx) => tx.accountId === accountId) : allTxs),
+    [allTxs, accountId],
+  )
   const categories = useCategories()
   const catName = useCategoryName()
   const { rates } = useRates()
@@ -85,7 +90,7 @@ export function InsightsCarousel() {
 
   const m = (v: number) =>
     hide ? '••••' : formatMoney(v, 'UAH', { lang, compactZeroFraction: true })
-  const periodLink = `/transactions?type=expense&from=${period.start.getTime()}&to=${period.end.getTime()}`
+  const periodLink = `/transactions?type=expense&from=${period.start.getTime()}&to=${period.end.getTime()}${accountId ? `&account=${accountId}` : ''}`
 
   if (r.count === 0) {
     return <div className="glass rounded-3xl p-4 text-sm text-muted">{t('insights.empty')}</div>

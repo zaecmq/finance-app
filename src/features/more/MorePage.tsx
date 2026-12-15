@@ -1,15 +1,25 @@
-import { CalendarCheck, Gift, Settings, Shapes, WalletCards, type LucideIcon } from 'lucide-react'
+import {
+  CalendarCheck,
+  Coins,
+  Gift,
+  Settings,
+  Shapes,
+  WalletCards,
+  type LucideIcon,
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { APP_PHASE, APP_VERSION } from '../../shared/config'
 import { ListRow } from '../../shared/ui/Field'
 import { GlassCard, SectionTitle } from '../../shared/ui/GlassCard'
 import { Page } from '../../shared/ui/Page'
+import { useMoneySummary } from '../settings/SettingsPage'
 
 /** "More": the other money sections + a single way into Settings. */
 export function MorePage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const moneySummary = useMoneySummary()
   const icon = (Icon: LucideIcon, color: string) => (
     <span
       className="grid size-10 shrink-0 place-items-center rounded-xl"
@@ -60,6 +70,12 @@ export function MorePage() {
               title={t('categories.title')}
               subtitle={t('more.categoriesHint')}
               onClick={() => navigate('/categories')}
+            />
+            <ListRow
+              icon={icon(Coins, '#22C55E')}
+              title={t('settings.money')}
+              subtitle={moneySummary}
+              onClick={() => navigate('/money')}
             />
           </GlassCard>
         </section>

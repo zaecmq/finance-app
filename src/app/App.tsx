@@ -5,7 +5,7 @@ import { HomePage } from '../features/home/HomePage'
 import { MorePage } from '../features/more/MorePage'
 import { PaymentsPage } from '../features/payments/PaymentsPage'
 import { WishlistPage } from '../features/wishlist/WishlistPage'
-import { SettingsPage } from '../features/settings/SettingsPage'
+import { MoneyPage, SettingsPage } from '../features/settings/SettingsPage'
 import { SavingsPage } from '../features/savings/SavingsPage'
 import { TransactionsPage } from '../features/transactions/TransactionsPage'
 import { useApplyPrefs } from '../shared/prefs/useApplyPrefs'
@@ -44,6 +44,7 @@ export function App() {
               <Route path="categories" element={<CategoriesPage />} />
               <Route path="payments" element={<PaymentsPage />} />
               <Route path="wishlist" element={<WishlistPage />} />
+              <Route path="money" element={<MoneyPage />} />
               <Route path="settings" element={<SettingsPage />} />
               <Route path="settings/:section" element={<SettingsPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
