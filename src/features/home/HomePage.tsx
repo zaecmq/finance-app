@@ -4,8 +4,6 @@ import {
   ArrowLeftRight,
   ArrowUpRight,
   ChevronDown,
-  Eye,
-  EyeOff,
   FlaskConical,
   PencilLine,
   Plus,
@@ -14,6 +12,7 @@ import {
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
+import { haptic } from '../../shared/lib/haptic'
 import { useAccountSheet, useQuickSheet, useTxSheet } from '../../app/nav'
 import { UpcomingHomeCard } from '../payments/PaymentsPage'
 import {
@@ -117,27 +116,28 @@ export function HomePage() {
               <span className="truncate">{selected?.name ?? t('home.totalBalance')}</span>
               {accounts.length > 0 && <ChevronDown size={16} className="shrink-0" aria-hidden />}
             </button>
-            <button
-              type="button"
-              onClick={toggleHideAmounts}
-              aria-label={hideAmounts ? t('home.showAmounts') : t('home.hideAmounts')}
-              className="grid size-11 place-items-center rounded-full hover:text-text"
-            >
-              {hideAmounts ? <EyeOff size={18} /> : <Eye size={18} />}
-            </button>
           </div>
-          <motion.p
+          {/* tap the amount to hide / show all sums (like Tonkeeper) */}
+          <motion.button
+            type="button"
+            onClick={() => {
+              haptic(8)
+              toggleHideAmounts()
+            }}
+            aria-label={hideAmounts ? t('home.showAmounts') : t('home.hideAmounts')}
+            title={hideAmounts ? t('home.showAmounts') : t('home.hideAmounts')}
             key={`${displayCurrency}-${hideAmounts}-${selId ?? 'all'}`}
             initial={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="tabular max-w-full truncate text-[48px] leading-none font-bold tracking-tight sm:text-[64px]"
+            whileTap={{ scale: 0.97 }}
+            className="tabular max-w-full cursor-pointer truncate rounded-2xl text-[48px] leading-none font-bold tracking-tight select-none sm:text-[64px]"
           >
             {selected
               ? selConverted !== null
                 ? money(selConverted)
                 : money(selBalance, selected.currency)
               : money(total)}
-          </motion.p>
+          </motion.button>
           {selected && selConverted !== null && (
             <p className="tabular mt-2 text-sm text-muted">
               {t('home.onAccount', { amount: money(selBalance, selected.currency) })}
