@@ -5,6 +5,7 @@ import {
   setSetting,
   type MonoClientCache,
   type MonoLink,
+  type MonoLogEntry,
 } from '../../shared/db/settings'
 import type { RatesToUAH } from '../../shared/lib/rates'
 import { readSecret } from '../security/secrets'
@@ -54,6 +55,13 @@ const LAST_KEY = 'mono.lastRequestAt'
 const lastRequestAt = () => Number(localStorage.getItem(LAST_KEY) ?? 0)
 const markRequest = () => localStorage.setItem(LAST_KEY, String(Date.now()))
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+async function log(entry: MonoLogEntry) {
+  const list = await getSetting('mono.log')
+  await setSetting('mono.log', [entry, ...list].slice(0, 40))
+}
+
+const accountName = async (accountId: string) => (await db.accounts.get(accountId))?.name ?? '?'
 
 let ratesRef: RatesToUAH | undefined
 export const setSyncRates = (r: RatesToUAH | undefined) => {
@@ -174,7 +182,14 @@ function windows(monoId: string, from: number, to: number): Job[] {
 }
 
 /** Fetch everything new for the linked cards and jars. */
-export async function runSync(opts: { force?: boolean; full?: boolean } = {}): Promise<void> {
+/**
+ * full — right after linking: every window from the start date;
+ * deep — the "Update now" button: every card, last 24 hours (catches anything missed);
+ * otherwise (app opened) — one balance request, statements only where something changed.
+ */
+export async function runSync(
+  opts: { force?: boolean; full?: boolean; deep?: boolean } = {},
+): Promise<void> {
   const state = useMonoSync.getState()
   if (state.running) return
   const token = await readSecret('mono.token')
@@ -197,9 +212,16 @@ export async function runSync(opts: { force?: boolean; full?: boolean } = {}): P
   try {
     let now = Date.now()
     const jobs: Job[] = []
+    /** own balance the bank reported now: the statement must end with it */
+    const expected: Record<string, number> = {}
+    /** cards whose balance really changed since the last time */
+    const moved = new Set<string>()
     // re-read the last hour too: holds may get their final amount
-    const fetchAll = (monoId: string, link: MonoLink) =>
-      jobs.push(...windows(monoId, Math.max(0, link.syncedTo - 3_600_000), now))
+    const fetchAll = (monoId: string, link: MonoLink) => {
+      let from = Math.max(0, link.syncedTo - 3_600_000)
+      if (opts.deep) from = Math.min(from, now - 86_400_000)
+      jobs.push(...windows(monoId, from, now))
+    }
 
     if (opts.full) {
       for (const [monoId, link] of Object.entries(links)) fetchAll(monoId, link)
@@ -210,13 +232,14 @@ export async function runSync(opts: { force?: boolean; full?: boolean } = {}): P
       now = client.fetchedAt
       useMonoSync.setState({ done: 1 })
       const next = { ...links }
+      const changed: string[] = []
       for (const [monoId, link] of Object.entries(links)) {
         const item = client.items.find((i) => i.id === monoId)
         if (!item) continue
         // operations up to the known bank balance are not all here yet: the last statement was
         // interrupted (app closed during the 1-minute wait) or the first import is unfinished
         const pending = link.syncedTo < (link.bankBalanceAt ?? 0)
-        if (item.balance !== link.bankBalance || pending) {
+        if (item.balance !== link.bankBalance || pending || opts.deep) {
           // the balance shows right away; syncedTo moves only after the statement arrives,
           // so if the app is closed now, the next opening fetches it again
           next[monoId] = {
@@ -225,12 +248,16 @@ export async function runSync(opts: { force?: boolean; full?: boolean } = {}): P
             bankBalance: item.balance,
             bankBalanceAt: client.fetchedAt,
           }
+          expected[monoId] = item.balance
+          if (item.balance !== link.bankBalance) moved.add(monoId)
+          changed.push(await accountName(link.accountId))
           fetchAll(monoId, link)
         } else {
           next[monoId] = { ...link, syncedTo: client.fetchedAt, bankBalanceAt: client.fetchedAt }
         }
       }
       await setSetting('mono.links', next)
+      await log({ at: client.fetchedAt, kind: 'check', changed })
       for (const l of Object.values(next))
         if (l.bankBalance !== undefined) await align(l.accountId, l.bankBalance)
       useMonoSync.setState({ total: 1 + jobs.length })
@@ -252,13 +279,35 @@ export async function runSync(opts: { force?: boolean; full?: boolean } = {}): P
         jobs.unshift({ ...job, to: oldest - 1 })
         useMonoSync.setState((s) => ({ total: s.total + 1 }))
       }
-      if (items.length) {
-        const plan = await apply(job.monoId, items)
+      const plan = items.length ? await apply(job.monoId, items) : null
+      if (plan)
         useMonoSync.setState((s) => ({
           added: s.added + plan.add.length,
           matched: s.matched + plan.matchedManual,
           transfers: s.transfers + plan.transfers,
         }))
+      {
+        const top = items.reduce<MonoStatementItem | null>(
+          (a, b) => (!a || b.time > a.time ? b : a),
+          null,
+        )
+        const acc = await db.accounts.get(link.accountId)
+        await log({
+          at: Date.now(),
+          kind: 'statement',
+          account: acc?.name ?? '?',
+          items: items.length,
+          added: plan?.add.length ?? 0,
+          matched: plan?.matchedManual ?? 0,
+          newest: top
+            ? {
+                at: top.time * 1000,
+                text: top.description,
+                amount: top.amount,
+                currency: acc?.currency ?? 'UAH',
+              }
+            : undefined,
+        })
       }
       // remember progress and the bank balance after the newest operation
       const links2 = await getSetting('mono.links')
@@ -269,7 +318,17 @@ export async function runSync(opts: { force?: boolean; full?: boolean } = {}): P
           null,
         )
         const next: MonoLink = { ...l }
-        if (items.length < 500) next.syncedTo = Math.max(l.syncedTo, job.windowEnd)
+        // the bank sometimes shows the new balance before the operation is in the statement:
+        // then keep the window open, the next opening asks again
+        const lastWindow = items.length < 500 && !jobs.some((j) => j.monoId === job.monoId)
+        const exp = expected[job.monoId]
+        const lag =
+          lastWindow &&
+          exp !== undefined &&
+          (newest ? newest.balance - l.creditLimit !== exp : moved.has(job.monoId)) &&
+          now - l.syncedTo < 2 * 86_400_000
+        if (lag) await log({ at: Date.now(), kind: 'lag', account: await accountName(l.accountId) })
+        else if (items.length < 500) next.syncedTo = Math.max(l.syncedTo, job.windowEnd)
         if (newest && newest.time * 1000 >= (l.bankBalanceAt ?? 0)) {
           next.bankBalance = newest.balance - l.creditLimit
           next.bankBalanceAt = newest.time * 1000
@@ -285,6 +344,9 @@ export async function runSync(opts: { force?: boolean; full?: boolean } = {}): P
       e instanceof MonoError
         ? { kind: e.kind, message: e.message }
         : { kind: 'other' as const, message: String(e) }
+    await log({ at: Date.now(), kind: 'error', message: `${err.kind}: ${err.message}` }).catch(
+      () => {},
+    )
     useMonoSync.setState({ running: false, current: undefined, error: err, finishedAt: Date.now() })
   }
 }

@@ -19,6 +19,7 @@ import { Switch } from '../../shared/ui/Switch'
 import { toast } from '../../shared/ui/Toast'
 import { readSecret, saveSecret } from '../security/secrets'
 import { MonoError } from './api'
+import { SyncLog } from './SyncLog'
 import { SyncStatus, useSecondsLeft } from './SyncStatus'
 import { loadClient, runSync, saveLinks, useMonoSync } from './sync'
 
@@ -55,6 +56,7 @@ export function MonobankPage() {
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
         <SyncStatus />
         {!hasToken || !client ? <Connect /> : <Connected client={client} />}
+        {hasToken && <SyncLog />}
         <p className="px-1 text-xs text-muted">{t('mono.privacy')}</p>
       </div>
     </Page>
@@ -279,7 +281,7 @@ function Connected({ client }: { client: MonoClientCache }) {
             <PrimaryButton
               tone="ghost"
               disabled={running}
-              onClick={() => void runSync({ force: true })}
+              onClick={() => void runSync({ force: true, deep: true })}
             >
               <RefreshCw size={18} />
               {t('mono.syncNow')}

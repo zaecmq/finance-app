@@ -40,7 +40,23 @@ export interface Settings {
   'mono.auto': boolean
   /** Monobank: description → category the user picked (learned from corrections) */
   'mono.rules': Record<string, string>
+  /** Monobank: what happened on the last syncs (newest first), to understand problems */
+  'mono.log': MonoLogEntry[]
 }
+
+export type MonoLogEntry =
+  | { at: number; kind: 'check'; changed: string[] }
+  | {
+      at: number
+      kind: 'statement'
+      account: string
+      items: number
+      added: number
+      matched: number
+      newest?: { at: number; text: string; amount: number; currency: string }
+    }
+  | { at: number; kind: 'lag'; account: string }
+  | { at: number; kind: 'error'; message: string }
 
 export type SecretBox =
   { enc: false; value: string } | { enc: true; salt: string; iv: string; data: string }
@@ -100,6 +116,7 @@ export const SETTING_DEFAULTS: Settings = {
   'mono.client': null,
   'mono.auto': true,
   'mono.rules': {},
+  'mono.log': [],
 }
 
 export async function getSetting<K extends keyof Settings>(key: K): Promise<Settings[K]> {

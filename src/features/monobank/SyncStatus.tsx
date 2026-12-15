@@ -77,7 +77,9 @@ export function SyncStatus({ compact }: { compact?: boolean }) {
         <span className="min-w-0 flex-1 truncate">
           Monobank · {accName ? `${accName}, ${month}` : t('mono.connecting')}
         </span>
-        <span className="tabular shrink-0">{left > 0 ? t('mono.secShort', { seconds: left }) : `${pct}%`}</span>
+        <span className="tabular shrink-0">
+          {left > 0 ? t('mono.secShort', { seconds: left }) : `${pct}%`}
+        </span>
         <span
           className="absolute bottom-0 left-0 h-0.5 bg-accent transition-all"
           style={{ width: `${pct}%` }}
