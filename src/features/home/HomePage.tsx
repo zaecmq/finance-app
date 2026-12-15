@@ -25,7 +25,7 @@ import {
   useTransactions,
 } from '../../shared/data/hooks'
 import { db } from '../../shared/db/db'
-import { DISPLAY_CURRENCIES, formatMoney, type CurrencyCode } from '../../shared/lib/money'
+import { formatMoney } from '../../shared/lib/money'
 import { convert } from '../../shared/lib/rates'
 import { usePrefs } from '../../shared/prefs/store'
 import { IconBadge, PrimaryButton } from '../../shared/ui/Field'
@@ -53,6 +53,7 @@ export function HomePage() {
     toggleHideAmounts,
     displayCurrency,
     setDisplayCurrency,
+    displayCurrencies,
     homeAccountId,
     setHomeAccountId,
   } = usePrefs()
@@ -149,12 +150,12 @@ export function HomePage() {
             </p>
           )}
           <div className="mt-5 w-56">
-            <Segmented<CurrencyCode>
+            <Segmented<string>
               size="sm"
               ariaLabel={t('home.displayCurrency')}
               value={displayCurrency}
               onChange={setDisplayCurrency}
-              options={DISPLAY_CURRENCIES.map((c) => ({ value: c, label: c }))}
+              options={displayCurrencies.map((c) => ({ value: c, label: c }))}
             />
           </div>
           <div className="mt-7 flex gap-6 sm:gap-10">

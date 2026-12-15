@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatMoney, parseAmount, toMajor } from './money'
+import { formatMoney, isFiatCode, parseAmount, toMajor } from './money'
 
 const nbsp = (s: string) => s.replace(/[  ]/g, ' ')
 
@@ -49,5 +49,19 @@ describe('formatMoney', () => {
 
   it('converts to major units', () => {
     expect(toMajor(6050)).toBe(60.5)
+  })
+})
+
+describe('isFiatCode', () => {
+  it('accepts real currencies and rejects metals / crypto', () => {
+    expect(isFiatCode('PLN')).toBe(true)
+    expect(isFiatCode('GBP')).toBe(true)
+    expect(isFiatCode('USDT')).toBe(false)
+    expect(isFiatCode('XAU')).toBe(false)
+    expect(isFiatCode('pln')).toBe(false)
+  })
+  it('formats any picked currency with its symbol', () => {
+    expect(formatMoney(123456, 'PLN', { lang: 'en' })).toContain('1,234.56')
+    expect(formatMoney(123456, 'PLN', { lang: 'en' })).not.toContain('PLN PLN')
   })
 })

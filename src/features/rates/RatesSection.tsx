@@ -5,6 +5,7 @@ import { setSetting } from '../../shared/db/settings'
 import { dfLocale } from '../../shared/lib/dates'
 import type { RateSource } from '../../shared/lib/rates'
 import { GlassCard, SectionTitle } from '../../shared/ui/GlassCard'
+import { usePrefs } from '../../shared/prefs/store'
 import { Segmented } from '../../shared/ui/Segmented'
 import { useRates } from './useRates'
 
@@ -12,7 +13,10 @@ const SHOWN = ['USD', 'EUR', 'PLN']
 
 export function RatesSection({ bare }: { bare?: boolean } = {}) {
   const { t, i18n } = useTranslation()
-  const { snapshot, source, fallback, loading, error, refresh } = useRates()
+  const { snapshot, rates, source, fallback, loading, error, refresh } = useRates()
+  // the currencies on the switch first, then the usual ones
+  const picked = usePrefs((st) => st.displayCurrencies).filter((c) => c !== 'UAH')
+  const shownCodes = [...new Set([...picked, ...SHOWN])].filter((c) => rates?.[c]).slice(0, 5)
   const fmt = (v: number) =>
     v.toLocaleString(i18n.language, { minimumFractionDigits: 2, maximumFractionDigits: 4 })
 
@@ -38,7 +42,7 @@ export function RatesSection({ bare }: { bare?: boolean } = {}) {
                 <span className="text-right">{t('rates.sell')}</span>
               </div>
             )}
-            {SHOWN.filter((c) => snapshot.rates[c]).map((c) => {
+            {shownCodes.map((c) => {
               const bs = snapshot.buySell?.[c]
               return (
                 <div
@@ -54,7 +58,7 @@ export function RatesSection({ bare }: { bare?: boolean } = {}) {
                   ) : (
                     <>
                       <span />
-                      <span className="text-right">{fmt(snapshot.rates[c])} ₴</span>
+                      <span className="text-right">{fmt(rates?.[c] ?? 0)} ₴</span>
                     </>
                   )}
                 </div>

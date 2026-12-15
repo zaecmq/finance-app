@@ -73,7 +73,11 @@ export function useRates(): UseRates {
 
   return {
     snapshot,
-    rates: snapshot?.rates,
+    // the other source fills currencies this one lacks (Monobank has only a few)
+    rates:
+      snapshot && other && other !== row
+        ? { ...(other.data as RatesSnapshot).rates, ...snapshot.rates }
+        : snapshot?.rates,
     source,
     fallback: !own && !!other,
     loading,

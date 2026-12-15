@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { CurrencyCode } from '../lib/money'
+import { DISPLAY_CURRENCIES } from '../lib/money'
 
 export type ThemeMode = 'dark' | 'light' | 'system'
 export type Language = 'uk' | 'en' | 'ru'
@@ -15,7 +15,10 @@ interface PrefsState {
   language: Language
   glass: boolean
   hideAmounts: boolean
-  displayCurrency: CurrencyCode
+  /** currency of totals; one of displayCurrencies */
+  displayCurrency: string
+  /** the 3 currencies on the UAH / USD / EUR switch (any currency can be picked) */
+  displayCurrencies: string[]
   /** account picked on Home (undefined = total balance) */
   homeAccountId?: string
   /** account picked in Analytics (undefined = all accounts) */
@@ -24,7 +27,8 @@ interface PrefsState {
   setLanguage: (l: Language) => void
   setGlass: (g: boolean) => void
   toggleHideAmounts: () => void
-  setDisplayCurrency: (c: CurrencyCode) => void
+  setDisplayCurrency: (c: string) => void
+  setDisplayCurrencies: (list: string[]) => void
   setHomeAccountId: (id: string | undefined) => void
   setAnalyticsAccountId: (id: string | undefined) => void
 }
@@ -37,11 +41,20 @@ export const usePrefs = create<PrefsState>()(
       glass: true,
       hideAmounts: false,
       displayCurrency: 'UAH',
+      displayCurrencies: [...DISPLAY_CURRENCIES],
       setTheme: (theme) => set({ theme }),
       setLanguage: (language) => set({ language }),
       setGlass: (glass) => set({ glass }),
       toggleHideAmounts: () => set((s) => ({ hideAmounts: !s.hideAmounts })),
       setDisplayCurrency: (displayCurrency) => set({ displayCurrency }),
+      setDisplayCurrencies: (displayCurrencies) =>
+        set((s) => ({
+          displayCurrencies,
+          // the current total currency was replaced → take the first one of the new set
+          displayCurrency: displayCurrencies.includes(s.displayCurrency)
+            ? s.displayCurrency
+            : (displayCurrencies[0] ?? 'UAH'),
+        })),
       setHomeAccountId: (homeAccountId) => set({ homeAccountId }),
       setAnalyticsAccountId: (analyticsAccountId) => set({ analyticsAccountId }),
     }),

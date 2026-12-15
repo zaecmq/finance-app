@@ -16,6 +16,25 @@ export type CurrencyCode = keyof typeof CURRENCIES
 
 export const DISPLAY_CURRENCIES: CurrencyCode[] = ['UAH', 'USD', 'EUR']
 
+const fiatCache = new Map<string, boolean>()
+/** A real ISO 4217 currency the browser can format with its symbol (PLN, GBP, JPY…). */
+export function isFiatCode(code: string): boolean {
+  const known = (CURRENCIES as Record<string, { iso: boolean }>)[code]
+  if (known) return known.iso
+  if (!/^[A-Z]{3}$/.test(code) || /^X[A-Z]{2}$/.test(code)) return false // XAU, XDR… are not money
+  let ok = fiatCache.get(code)
+  if (ok === undefined) {
+    try {
+      new Intl.NumberFormat('en', { style: 'currency', currency: code })
+      ok = true
+    } catch {
+      ok = false
+    }
+    fiatCache.set(code, ok)
+  }
+  return ok
+}
+
 export function decimalsOf(currency: string): number {
   return (CURRENCIES as Record<string, { decimals: number }>)[currency]?.decimals ?? 2
 }
@@ -63,7 +82,7 @@ export interface FormatOptions {
 export function formatMoney(minor: number, currency: string, opts: FormatOptions = {}): string {
   const { lang = 'uk', signed = false, compactZeroFraction = false } = opts
   const decimals = decimalsOf(currency)
-  const iso = (CURRENCIES as Record<string, { iso: boolean }>)[currency]?.iso ?? false
+  const iso = isFiatCode(currency)
   const fractionDigits = compactZeroFraction && minor % 10 ** decimals === 0 ? 0 : decimals
   const nf = new Intl.NumberFormat(intlLocale(lang), {
     ...(iso ? { style: 'currency', currency, currencyDisplay: 'narrowSymbol' } : {}),

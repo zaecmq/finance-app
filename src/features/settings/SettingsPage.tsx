@@ -28,6 +28,7 @@ import { Segmented } from '../../shared/ui/Segmented'
 import { Switch } from '../../shared/ui/Switch'
 import { DataSection } from '../backup/DataSection'
 import { DiagnosticsSection } from '../more/DiagnosticsSection'
+import { DisplayCurrencies } from '../rates/DisplayCurrencies'
 import { RatesSection } from '../rates/RatesSection'
 import { RemindersSection } from '../reminders/RemindersSection'
 import { SecuritySection } from '../security/SecuritySection'
@@ -251,6 +252,7 @@ export function MoneyPage() {
   return (
     <Page title={t('settings.money')} back="/more">
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
+        <DisplayCurrencies />
         <RatesSection bare />
         <PeriodStart />
       </div>
@@ -261,12 +263,12 @@ export function MoneyPage() {
 /** One-line summary for the row in More. */
 export function useMoneySummary() {
   const { t } = useTranslation()
-  const displayCurrency = usePrefs((s) => s.displayCurrency)
+  const currencies = usePrefs((s) => s.displayCurrencies)
   const source = useSetting('rates.source')
   const startDay = useSetting('period.startDay')
   return [
+    currencies.join('/'),
     source === 'mono' ? 'Monobank' : t('settings.nbu'),
-    displayCurrency,
     t('settings.monthFrom', { day: startDay }),
   ].join(' · ')
 }

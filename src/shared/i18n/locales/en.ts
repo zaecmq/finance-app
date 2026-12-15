@@ -936,6 +936,16 @@ const en: Messages = {
     restore: 'Back to the list',
     deleteTitle: 'Delete from the wishlist?',
   },
+  currencies: {
+    title: 'Switch currencies',
+    hint: 'The three currencies on the switch under the balance. Tap one to replace it.',
+    change: 'Change {{code}}',
+    reset: 'Back to UAH · USD · EUR',
+    pick: 'Pick a currency',
+    search: 'Search: zloty, PLN…',
+    swap: 'Already on the switch — they will swap places',
+    nothing: 'Nothing found',
+  },
   settings: {
     title: 'Settings',
     hint: 'Appearance, language, currencies, reminders, PIN, backups',

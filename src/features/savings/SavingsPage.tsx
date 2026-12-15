@@ -6,7 +6,6 @@ import { stackDuplicates } from './stack'
 import { useTranslation } from 'react-i18next'
 import { useAccounts, useBalances, useTransactions } from '../../shared/data/hooks'
 import { dfLocale } from '../../shared/lib/dates'
-import { DISPLAY_CURRENCIES, type CurrencyCode } from '../../shared/lib/money'
 import { usePrefs } from '../../shared/prefs/store'
 import { IconBadge } from '../../shared/ui/Field'
 import { GlassCard, SectionTitle } from '../../shared/ui/GlassCard'
@@ -29,7 +28,7 @@ const ORDER: HoldingKind[] = ['deposit', 'bond', 'earn', 'crypto']
 export function SavingsPage() {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
-  const { hideAmounts: hide, displayCurrency, setDisplayCurrency } = usePrefs()
+  const { hideAmounts: hide, displayCurrency, setDisplayCurrency, displayCurrencies } = usePrefs()
   const add = useHoldingSheets((s) => s.add)
   // one position per coin / bond issue: merge older duplicates
   useEffect(() => {
@@ -115,12 +114,12 @@ export function SavingsPage() {
               )}
             </div>
             <div className="w-44">
-              <Segmented<CurrencyCode>
+              <Segmented<string>
                 size="sm"
                 ariaLabel={t('home.displayCurrency')}
                 value={displayCurrency}
                 onChange={setDisplayCurrency}
-                options={DISPLAY_CURRENCIES.map((c) => ({ value: c, label: c }))}
+                options={displayCurrencies.map((c) => ({ value: c, label: c }))}
               />
             </div>
           </div>
