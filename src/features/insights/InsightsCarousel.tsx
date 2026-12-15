@@ -109,6 +109,13 @@ export function InsightsCarousel() {
         </span>
       </Card>
 
+      {r.cashback > 0 && (
+        <Card icon={BadgePercent} title={t('insights.cashback')} tone="income">
+          <span className={`${big} text-income`}>+{m(r.cashback)}</span>
+          <span className="text-sm text-muted">{t('insights.cashbackHint')}</span>
+        </Card>
+      )}
+
       <Card icon={Gauge} title={t('insights.avgDay')}>
         <span className={big}>{m(r.avgPerDay)}</span>
         <span className="text-sm text-muted">
@@ -156,13 +163,6 @@ export function InsightsCarousel() {
           })}
         </span>
       </Card>
-
-      {r.cashback > 0 && (
-        <Card icon={BadgePercent} title={t('insights.cashback')} tone="income">
-          <span className={`${big} text-income`}>+{m(r.cashback)}</span>
-          <span className="text-sm text-muted">{t('insights.cashbackHint')}</span>
-        </Card>
-      )}
 
       <Card icon={PartyPopper} title={t('insights.weekend')}>
         <span className="flex items-end justify-between gap-3">

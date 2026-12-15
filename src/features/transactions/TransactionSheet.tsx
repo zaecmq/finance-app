@@ -669,7 +669,7 @@ export function TransactionSheet() {
           </div>
         )}
 
-        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+        <div className="flex flex-wrap gap-2">
           {!draftMode && (
             <Chip
               onClick={() => {
