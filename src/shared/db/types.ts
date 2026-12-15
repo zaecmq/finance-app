@@ -56,7 +56,10 @@ export interface Transaction extends BaseEntity {
   source: TransactionSource
   /** id from an import (Monobank) to avoid duplicates */
   externalId?: string
+  /** shared expense I paid: id of the debt "they owe me" */
   splitId?: string
+  /** shared expense I paid: their part (minor units); only my part counts as my spending */
+  splitShare?: number
   /** created from a regular payment */
   recurringId?: string
   /** money lent / borrowed / returned: changes balances, but is not a real expense or income */

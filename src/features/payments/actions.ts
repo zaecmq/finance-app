@@ -152,17 +152,33 @@ export async function addDebtPayment(
   await db.transaction('rw', db.debts, db.transactions, async () => {
     let txId: string | undefined
     if (p.accountId) {
-      // I return → out; they return to me → in
+      // my part of a shared expense they paid → when I pay it back, it is my real spending
+      const spending = d.direction === 'i_owe' && d.fromSplit
       txId = await db.transactions.add(
-        debtTx(
-          d,
-          d.direction === 'i_owe' ? 'out' : 'in',
-          p.amount,
-          p.date,
-          p.accountId,
-          p.note,
-          rates,
-        ),
+        spending
+          ? tx(
+              {
+                type: 'expense',
+                accountId: p.accountId,
+                amount: p.amount,
+                currency: d.currency,
+                date: p.date,
+                note: p.note,
+                categoryId: d.categoryId ?? undefined,
+                splitId: d.id,
+              },
+              rates,
+            )
+          : // I return → out; they return to me → in
+            debtTx(
+              d,
+              d.direction === 'i_owe' ? 'out' : 'in',
+              p.amount,
+              p.date,
+              p.accountId,
+              p.note,
+              rates,
+            ),
       )
     }
     const payments = [...d.payments, { id: newId(), date: p.date, amount: p.amount, txId }]
@@ -248,4 +264,119 @@ export function pastPaymentsAsPaid(l: Loan, now = Date.now()): Loan['paid'] {
   return loanState({ ...l, paid: [] })
     .schedule.filter((s) => s.date < today)
     .map((s) => ({ n: s.n, date: s.date, amount: s.payment }))
+}
+
+/* ======================= Shared expenses ======================= */
+
+export const samePerson = (a: string, b: string) =>
+  a.trim().toLowerCase() === b.trim().toLowerCase()
+
+/**
+ * Keeps the debt of a shared expense I paid in sync with the operation:
+ * creates / updates "they owe me <share>", or removes it when the expense is no longer shared.
+ * Returns the debt id to store in the operation (splitId).
+ */
+export async function syncSplitDebt(
+  db: FinanceDB,
+  t: { splitId?: string; currency: string; date: number; note: string },
+  split: { person: string; share: number } | null,
+): Promise<string | undefined> {
+  const old = t.splitId ? await db.debts.get(t.splitId) : undefined
+  if (!split || split.share <= 0) {
+    // keep a debt that already has returns, just stop linking it
+    if (old && !old.payments.length) await db.debts.update(old.id, { deletedAt: Date.now() })
+    return undefined
+  }
+  const paid = old ? old.payments.reduce((s, p) => s + p.amount, 0) : 0
+  const data = {
+    direction: 'owed_to_me' as const,
+    person: split.person.trim(),
+    amount: split.share,
+    currency: t.currency,
+    date: t.date,
+    note: t.note,
+    fromSplit: true,
+    closedAt: paid >= split.share ? (old?.closedAt ?? Date.now()) : null,
+  }
+  if (old && !old.deletedAt) {
+    await db.debts.update(old.id, data)
+    return old.id
+  }
+  return db.debts.add({ ...data, payments: [], accountId: null, txId: null } as unknown as Debt)
+}
+
+/** They paid for both of us: I owe my part; it becomes my expense when I pay it back. */
+export async function addTheyPaid(
+  db: FinanceDB,
+  p: {
+    person: string
+    myShare: number
+    currency: string
+    date: number
+    note: string
+    categoryId?: string
+  },
+) {
+  return db.debts.add({
+    direction: 'i_owe',
+    person: p.person.trim(),
+    amount: p.myShare,
+    currency: p.currency,
+    date: p.date,
+    note: p.note,
+    fromSplit: true,
+    categoryId: p.categoryId ?? null,
+    payments: [],
+    accountId: null,
+    txId: null,
+  } as unknown as Debt)
+}
+
+export interface PersonBalance {
+  person: string
+  currency: string
+  /** > 0: they owe me, < 0: I owe them */
+  net: number
+  debts: Debt[]
+}
+
+/** Open debts grouped by person and currency: who owes whom and how much in total. */
+export function whoOwesWhom(debts: Debt[]): PersonBalance[] {
+  const out: PersonBalance[] = []
+  // the oldest debt decides how the name is written
+  for (const d of [...debts].sort((x, y) => x.date - y.date)) {
+    if (d.deletedAt || d.closedAt) continue
+    const left = d.amount - d.payments.reduce((s, p) => s + p.amount, 0)
+    if (left <= 0) continue
+    let row = out.find((r) => samePerson(r.person, d.person) && r.currency === d.currency)
+    if (!row) {
+      row = { person: d.person.trim(), currency: d.currency, net: 0, debts: [] }
+      out.push(row)
+    }
+    row.net += d.direction === 'owed_to_me' ? left : -left
+    row.debts.push(d)
+  }
+  return out.sort((a, b) => Math.abs(b.net) - Math.abs(a.net))
+}
+
+/** "Розрахувались": closes every open debt with this person (each return through the account, if given). */
+export async function settleUp(
+  db: FinanceDB,
+  row: PersonBalance,
+  accountId: string | null,
+  rates?: RatesToUAH,
+  now = Date.now(),
+) {
+  for (const d of row.debts) {
+    const fresh = await db.debts.get(d.id)
+    if (!fresh || fresh.closedAt) continue
+    const left = fresh.amount - fresh.payments.reduce((s, p) => s + p.amount, 0)
+    if (left > 0)
+      await addDebtPayment(
+        db,
+        fresh,
+        { amount: left, date: now, accountId, note: fresh.person },
+        rates,
+      )
+  }
 }

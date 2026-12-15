@@ -86,6 +86,20 @@ export function TransactionRow({ tx, ctx }: { tx: Transaction; ctx: ListContext 
         >
           {amountText}
         </span>
+        {!hide && tx.splitShare ? (
+          <span className="tabular block text-xs text-muted">
+            {t('split.mine', {
+              amount: formatMoney(tx.amount - tx.splitShare, tx.currency, { lang: i18n.language }),
+            })}
+          </span>
+        ) : null}
+        {!hide && tx.cashback ? (
+          <span className="tabular block text-xs text-income">
+            {t('tx.cashbackShort', {
+              amount: formatMoney(tx.cashback, tx.currency, { lang: i18n.language }),
+            })}
+          </span>
+        ) : null}
         {isTransfer && tx.toAmount !== undefined && to && !hide && (
           <span className="tabular block text-xs text-muted">
             → {formatMoney(tx.toAmount, to.currency, { lang: i18n.language })}

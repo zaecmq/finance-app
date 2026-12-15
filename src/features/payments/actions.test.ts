@@ -2,8 +2,13 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { FinanceDB } from '../../shared/db/db'
 import type { Account } from '../../shared/db/types'
+import { countsInStats, statAmount } from '../../shared/lib/tx'
 import {
   addDebtPayment,
+  addTheyPaid,
+  settleUp,
+  syncSplitDebt,
+  whoOwesWhom,
   confirmRecurring,
   payLoan,
   runAutoRecurring,
@@ -137,5 +142,57 @@ describe('payments actions', () => {
     l = (await db.loans.get('l'))!
     expect(l.paid).toHaveLength(0)
     expect((await db.transactions.get(t.id))!.deletedAt).toBeTruthy()
+  })
+
+  it('shared expense: I paid → they owe their part, only mine counts; they paid → my part is spending when I pay back', async () => {
+    // I paid 1000, 50/50 with Олена
+    const txId = await db.transactions.add({
+      type: 'expense',
+      accountId: 'a',
+      amount: 100_000,
+      currency: 'UAH',
+      date: d(2026, 12, 1),
+      tagIds: [],
+      note: '',
+      source: 'manual',
+      splitShare: 50_000,
+    } as never)
+    const splitId = await syncSplitDebt(
+      db,
+      { currency: 'UAH', date: d(2026, 12, 1), note: 'Кафе' },
+      { person: 'Олена', share: 50_000 },
+    )
+    await db.transactions.update(txId, { splitId })
+    const t = (await db.transactions.get(txId))!
+    expect(statAmount(t)).toBe(50_000)
+    // they paid 600 for both, my part 300
+    await addTheyPaid(db, {
+      person: 'олена ',
+      myShare: 30_000,
+      currency: 'UAH',
+      date: d(2026, 12, 2),
+      note: 'Таксі',
+      categoryId: 'transport',
+    })
+    const rows = whoOwesWhom(await db.debts.toArray())
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ person: 'Олена', net: 20_000 })
+    // settle through the account: +500 return (not income), −300 my real spending
+    await settleUp(db, rows[0]!, 'a')
+    const all = await db.transactions.toArray()
+    const back = all.find((x) => x.type === 'income')!
+    const mine = all.find((x) => x.type === 'expense' && x.categoryId === 'transport')!
+    expect(countsInStats(back)).toBe(false)
+    expect(countsInStats(mine)).toBe(true)
+    expect(mine.amount).toBe(30_000)
+    expect(whoOwesWhom(await db.debts.toArray())).toHaveLength(0)
+    // no longer shared → the debt goes away (if nothing was returned)
+    const s2 = await syncSplitDebt(
+      db,
+      { currency: 'UAH', date: 0, note: '' },
+      { person: 'Ігор', share: 10_000 },
+    )
+    await syncSplitDebt(db, { splitId: s2, currency: 'UAH', date: 0, note: '' }, null)
+    expect((await db.debts.get(s2!))!.deletedAt).toBeTruthy()
   })
 })

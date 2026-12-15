@@ -12,6 +12,17 @@ export interface Settings {
   'backup.lastExportAt': number | null
   /** quick input: word → category id, learned from the user's corrections */
   'quick.learned': Record<string, string>
+  /** PIN: PBKDF2 hash (never the PIN itself) */
+  'security.pin': PinHash | null
+  /** lock after this many minutes in the background / without touches (0 = right away) */
+  'security.autoLockMin': number
+}
+
+export interface PinHash {
+  salt: string
+  hash: string
+  iterations: number
+  length: number
 }
 
 export const SETTING_DEFAULTS: Settings = {
@@ -20,6 +31,8 @@ export const SETTING_DEFAULTS: Settings = {
   'tx.lastAccountId': null,
   'backup.lastExportAt': null,
   'quick.learned': {},
+  'security.pin': null,
+  'security.autoLockMin': 1,
 }
 
 export async function getSetting<K extends keyof Settings>(key: K): Promise<Settings[K]> {

@@ -3,6 +3,7 @@ import type { FinanceDB } from '../../shared/db/db'
 import type { Account, Tag, Transaction } from '../../shared/db/types'
 import type { Holding } from '../savings/types'
 import type { Debt, Loan, Recurring } from '../payments/types'
+import type { Goal } from '../goals/types'
 import { newId } from '../../shared/lib/id'
 
 /** Small deterministic random generator so demo data looks the same every time. */
@@ -456,10 +457,79 @@ export async function fillDemoData(db: FinanceDB, now = new Date()): Promise<voi
     } as unknown as Debt,
   ]
 
+  // cashback on cafés, a shared dinner, goals
+  const cafe = byKey('cafe')
+  for (const t of txs) if (t.categoryId === cafe) t.cashback = Math.round(t.amount * 0.03)
+  const sharedId = newId()
+  txs.push({
+    id: newId(),
+    type: 'expense',
+    accountId: card.id,
+    amount: 180_000,
+    currency: 'UAH',
+    categoryId: cafe,
+    tagIds: [],
+    note: 'Вечеря',
+    date: day(-2),
+    source: 'manual',
+    splitShare: 90_000,
+    splitId: sharedId,
+  } as unknown as Transaction)
+  debts.push({
+    id: sharedId,
+    direction: 'owed_to_me',
+    person: 'Олена',
+    amount: 90_000,
+    currency: 'UAH',
+    date: day(-2),
+    note: 'Кафе · Вечеря',
+    payments: [],
+    fromSplit: true,
+  } as unknown as Debt)
+  const goals: Goal[] = [
+    {
+      id: newId(),
+      kind: 'emergency',
+      name: 'Подушка безпеки',
+      target: 0,
+      currency: 'UAH',
+      months: 3,
+      accountIds: [jar.id],
+      holdingIds: [],
+      manual: 0,
+      icon: 'shield',
+      color: '#22C55E',
+      order: 1,
+    } as unknown as Goal,
+    {
+      id: newId(),
+      kind: 'goal',
+      name: 'Відпустка в Карпатах',
+      target: 2_500_000,
+      currency: 'UAH',
+      deadline: day(0, 6),
+      accountIds: [],
+      holdingIds: [],
+      manual: 600_000,
+      icon: 'plane',
+      color: '#06B6D4',
+      order: 2,
+    } as unknown as Goal,
+  ]
+
   const now0 = Date.now()
   await db.transaction(
     'rw',
-    [db.accounts, db.transactions, db.tags, db.holdings, db.recurring, db.loans, db.debts],
+    [
+      db.accounts,
+      db.transactions,
+      db.tags,
+      db.holdings,
+      db.recurring,
+      db.loans,
+      db.debts,
+      db.goals,
+    ],
     async () => {
       await db.accounts.bulkAdd([card, cash, usd, jar])
       await db.tags.bulkAdd([tagTrip, tagHome])
@@ -468,6 +538,7 @@ export async function fillDemoData(db: FinanceDB, now = new Date()): Promise<voi
       await db.recurring.bulkAdd(recurring)
       await db.loans.bulkAdd(loans)
       await db.debts.bulkAdd(debts)
+      await db.goals.bulkAdd(goals)
     },
   )
 }

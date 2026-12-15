@@ -16,6 +16,7 @@ import { formatFloat, Ticker } from '../../shared/ui/Ticker'
 import { totalIn } from '../accounts/balances'
 import { useRates } from '../rates/useRates'
 import { liabilities } from '../payments/calc'
+import { GoalsSection } from '../goals/GoalsSection'
 import { useDebts, useLoans } from '../payments/hooks'
 import { upcomingPayouts } from './calc'
 import { CoinBadge, HoldingCard, KIND_META, relativeDay } from './HoldingCard'
@@ -158,6 +159,8 @@ export function SavingsPage() {
             </p>
           )}
         </GlassCard>
+
+        <GoalsSection items={items} />
 
         {items.length === 0 ? (
           <GlassCard className="flex flex-col gap-3 lg:col-span-2">

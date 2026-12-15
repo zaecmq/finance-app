@@ -1,16 +1,21 @@
-import { countsInStats } from '../../shared/lib/tx'
+import { countsInStats, statAmount } from '../../shared/lib/tx'
 import { eachDayOfInterval, isWeekend } from 'date-fns'
 import type { Category, Transaction } from '../../shared/db/types'
 import { daysElapsed, inPeriod, previousPeriod, type Period } from '../../shared/lib/period'
 import { rateOf, type RatesToUAH } from '../../shared/lib/rates'
 import { decimalsOf } from '../../shared/lib/money'
 
-/** Value of a transaction in UAH kopiyky, using its own rate snapshot first. */
-export function toUAH(tx: Transaction, rates: RatesToUAH | undefined): number | null {
-  if (tx.currency === 'UAH') return tx.amount
+/** Minor units of the transaction currency → UAH kopiyky, using its own rate snapshot first. */
+function minorToUAH(minor: number, tx: Transaction, rates: RatesToUAH | undefined): number | null {
+  if (tx.currency === 'UAH') return minor
   const rate = tx.fxRate ?? rateOf(tx.currency, rates)
   if (!rate) return null
-  return Math.round((tx.amount / 10 ** decimalsOf(tx.currency)) * rate * 100)
+  return Math.round((minor / 10 ** decimalsOf(tx.currency)) * rate * 100)
+}
+
+/** What a transaction counts for in statistics, in UAH kopiyky (shared expense → only my part). */
+export function toUAH(tx: Transaction, rates: RatesToUAH | undefined): number | null {
+  return minorToUAH(statAmount(tx), tx, rates)
 }
 
 export interface CategorySum {
@@ -34,6 +39,8 @@ export interface Insights {
   /** category whose spending grew the most vs previous period */
   growth: { categoryId: string | null; current: number; previous: number; pct: number } | null
   count: number
+  /** cashback earned on expenses in the period (UAH kopiyky) */
+  cashback: number
 }
 
 /** Top-level category id (subcategories are counted in their parent). */
@@ -64,12 +71,14 @@ export function computeInsights(
   const cur: { tx: Transaction; uah: number }[] = []
   const old: { tx: Transaction; uah: number }[] = []
   let income = 0
+  let cashback = 0
 
   for (const tx of transactions) {
     if (tx.deletedAt || !countsInStats(tx)) continue
     const uah = toUAH(tx, rates)
     if (uah === null) continue
     if (inPeriod(tx.date, period)) {
+      if (tx.cashback) cashback += minorToUAH(tx.cashback, tx, rates) ?? 0
       if (tx.type === 'expense') cur.push({ tx, uah })
       else income += uah
     } else if (tx.type === 'expense' && inPeriod(tx.date, prev)) {
@@ -128,5 +137,6 @@ export function computeInsights(
     weekdayAvg: weekdayDays ? Math.round(weekdaySum / weekdayDays) : 0,
     growth,
     count: cur.length,
+    cashback,
   }
 }

@@ -17,6 +17,7 @@ import { useDebts, useLoans, useRecurring } from './hooks'
 import { usePaymentSheets } from './store'
 import { everyLabel } from './labels'
 import { UpcomingList, useRelDay } from './UpcomingList'
+import { WhoOwesWhom } from './SettleSheet'
 
 type Tab = 'regular' | 'loans' | 'debts'
 
@@ -242,6 +243,7 @@ export function PaymentsPage() {
             </GlassCard>
           )}
 
+          {tab === 'debts' && <WhoOwesWhom debts={debts} />}
           {tab === 'debts' && (
             <GlassCard padded={false} className="flex flex-col gap-1 p-2">
               {debts.length === 0 && (

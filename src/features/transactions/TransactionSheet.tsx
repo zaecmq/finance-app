@@ -9,6 +9,8 @@ import {
   Plus,
   Trash2,
   Type,
+  Users,
+  BadgePercent,
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -36,6 +38,8 @@ import { toast } from '../../shared/ui/Toast'
 import { CategoryForm } from '../categories/CategoryForm'
 import { createTag } from '../categories/TagForm'
 import { useRates } from '../rates/useRates'
+import { addTheyPaid, syncSplitDebt } from '../payments/actions'
+import { useDebts } from '../payments/hooks'
 import { AmountPad, prettyAmount } from './AmountPad'
 
 type View = 'main' | 'category' | 'from' | 'to' | 'tags'
@@ -65,7 +69,7 @@ export function TransactionSheet() {
   const [type, setType] = useState<TransactionType>('expense')
   const [amount, setAmount] = useState('')
   const [toAmount, setToAmount] = useState('')
-  const [active, setActive] = useState<'amount' | 'toAmount'>('amount')
+  const [active, setActive] = useState<'amount' | 'toAmount' | 'cashback' | 'share'>('amount')
   const [accountId, setAccountId] = useState<string>('')
   const [toAccountId, setToAccountId] = useState<string>('')
   const [day, setDay] = useState(() => toDateInput(Date.now()))
@@ -78,6 +82,26 @@ export function TransactionSheet() {
   const [newTag, setNewTag] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [newCatOpen, setNewCatOpen] = useState(false)
+  const [cashback, setCashback] = useState('')
+  const [cashbackOpen, setCashbackOpen] = useState(false)
+  const [splitOn, setSplitOn] = useState(false)
+  const [splitPerson, setSplitPerson] = useState('')
+  const [splitPayer, setSplitPayer] = useState<'me' | 'them'>('me')
+  const [shareMode, setShareMode] = useState<'half' | 'all' | 'custom'>('half')
+  const [share, setShare] = useState('')
+  const debts = useDebts()
+  const people = useMemo(() => {
+    const seen = new Map<string, string>()
+    for (const d of debts) {
+      const k = d.person.trim().toLowerCase()
+      if (k && !seen.has(k)) seen.set(k, d.person.trim())
+    }
+    return [...seen.values()].slice(0, 6)
+  }, [debts])
+  const splitDebt = useLiveQuery(
+    () => (editing?.splitId ? db.debts.get(editing.splitId) : undefined),
+    [editing?.splitId],
+  )
 
   const byId = useMemo(() => new Map(allAccounts.map((a) => [a.id, a])), [allAccounts])
   /** editing an operation or correcting a quick-input draft: pick category, then "Save" */
@@ -90,6 +114,13 @@ export function TransactionSheet() {
     setParentView(null)
     setActive('amount')
     setConfirmDelete(false)
+    setSplitOn(false)
+    setSplitPerson('')
+    setSplitPayer('me')
+    setShareMode('half')
+    setShare('')
+    setCashback('')
+    setCashbackOpen(false)
     if (sheet.editId) {
       if (!editing) return
       setType(editing.type)
@@ -103,6 +134,8 @@ export function TransactionSheet() {
       setNoteOpen(!!editing.note)
       setTagIds(editing.tagIds)
       setCategoryId(editing.categoryId)
+      setCashback(editing.cashback ? toInput(editing.cashback, editing.currency) : '')
+      setCashbackOpen(!!editing.cashback)
       return
     }
     const pre = sheet.prefill
@@ -138,6 +171,17 @@ export function TransactionSheet() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run on open / when the record loads
   }, [sheet.open, sheet.editId, editing?.id, sheet.prefill])
 
+  // editing a shared expense: show who and their part
+  useEffect(() => {
+    if (!sheet.open || !editing?.splitShare || !splitDebt || splitDebt.deletedAt) return
+    setSplitOn(true)
+    setSplitPerson(splitDebt.person)
+    setSplitPayer('me')
+    const half = Math.floor(editing.amount / 2)
+    setShareMode(editing.splitShare === half ? 'half' : 'custom')
+    setShare(toInput(editing.splitShare, editing.currency))
+  }, [sheet.open, editing?.id, editing?.splitShare, editing?.amount, editing?.currency, splitDebt])
+
   const account = byId.get(accountId)
   const toAccount = byId.get(toAccountId)
   const currency = account?.currency ?? 'UAH'
@@ -158,9 +202,29 @@ export function TransactionSheet() {
   const childrenOf = (id: string) => categories.filter((c) => c.parentId === id)
   const category = categoryId ? categories.find((c) => c.id === categoryId) : undefined
 
+  const isExpense = type === 'expense'
+  const cashbackMinor =
+    isExpense && cashbackOpen ? (parseAmount(cashback || '0', currency) ?? 0) : 0
+  const shared = isExpense && splitOn
+  /** their part when I paid; my part when they paid */
+  const shareMinor = !shared
+    ? 0
+    : shareMode === 'all'
+      ? amountMinor
+      : shareMode === 'half'
+        ? splitPayer === 'me'
+          ? Math.floor(amountMinor / 2)
+          : amountMinor - Math.floor(amountMinor / 2)
+        : (parseAmount(share || '0', currency) ?? 0)
+  const splitValid =
+    !shared || (splitPerson.trim() !== '' && shareMinor > 0 && shareMinor <= amountMinor)
+  const theyPaid = shared && splitPayer === 'them' && !editing
+
   const canContinue =
     !!account &&
     amountMinor > 0 &&
+    splitValid &&
+    cashbackMinor >= 0 &&
     (!isTransfer ||
       (!!toAccount && toAccountId !== accountId && (!cross || (toAmountMinor ?? 0) > 0)))
 
@@ -176,6 +240,27 @@ export function TransactionSheet() {
   const save = async (catOverride?: string | null) => {
     if (!canContinue || !account) return
     const cat = catOverride === undefined ? categoryId : (catOverride ?? undefined)
+    const catLabel = catName(cat ? categories.find((c) => c.id === cat) : undefined)
+    const debtNote = note.trim() ? `${catLabel} · ${note.trim()}` : catLabel
+    if (theyPaid) {
+      // nothing left my account yet: remember that I owe my part
+      await addTheyPaid(db, {
+        person: splitPerson,
+        myShare: shareMinor,
+        currency,
+        date: composeDate(day),
+        note: debtNote,
+        categoryId: cat,
+      })
+      toast(
+        t('split.theyPaidSaved', {
+          person: splitPerson.trim(),
+          amount: formatMoney(shareMinor, currency, { lang }),
+        }),
+      )
+      sheet.hide()
+      return
+    }
     const fxRate =
       currency === 'UAH'
         ? undefined
@@ -195,9 +280,21 @@ export function TransactionSheet() {
       note: note.trim(),
       date: composeDate(day, editing?.date ?? sheet.prefill?.date),
       source: editing?.source ?? (sheet.prefill ? 'quick_text' : 'manual'),
+      cashback: cashbackMinor > 0 ? cashbackMinor : undefined,
+      splitShare: shared ? shareMinor : undefined,
     }
-    if (editing) await db.transactions.update(editing.id, data)
-    else await db.transactions.add(data as Transaction)
+    const txId = editing ? editing.id : await db.transactions.add(data as Transaction)
+    // shared expense I paid → "they owe me" debt, kept in sync with the operation
+    const splitId =
+      shared || editing?.splitId
+        ? await syncSplitDebt(
+            db,
+            { splitId: editing?.splitId, currency, date: data.date, note: debtNote },
+            shared ? { person: splitPerson, share: shareMinor } : null,
+          )
+        : undefined
+    if (editing) await db.transactions.update(editing.id, { ...data, splitId })
+    else if (splitId) await db.transactions.update(txId, { splitId })
     // remember which category these words mean, so quick input guesses it next time:
     // a corrected quick-input draft, a new operation with a short note, or a changed category
     if (!isTransfer && cat) {
@@ -215,6 +312,12 @@ export function TransactionSheet() {
   const remove = async () => {
     if (!editing) return
     await db.transactions.update(editing.id, { deletedAt: Date.now() })
+    if (editing.splitId && editing.splitShare)
+      await syncSplitDebt(
+        db,
+        { splitId: editing.splitId, currency, date: editing.date, note: '' },
+        null,
+      )
     setConfirmDelete(false)
     toast(t('tx.deleted'))
     sheet.hide()
@@ -281,6 +384,28 @@ export function TransactionSheet() {
     </button>
   )
 
+  /** cashback / custom share are typed on the same keypad — boxes show which one is active */
+  const extraInputs = isExpense && (cashbackOpen || (splitOn && shareMode === 'custom'))
+
+  const smallBox = (which: 'cashback' | 'share', value: string, label: string) => {
+    const isActive = active === which
+    return (
+      <button
+        type="button"
+        onClick={() => setActive(which)}
+        className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl px-3 py-2 transition-colors ${
+          isActive ? 'bg-accent/15 ring-1 ring-accent/50' : 'bg-surface-2/50 ring-1 ring-line'
+        }`}
+      >
+        <span className="text-sm text-muted">{label}</span>
+        <span className={`tabular text-xl font-bold ${value ? '' : 'text-muted/60'}`}>
+          {value ? prettyAmount(value) : '0'}
+          <span className="ml-1.5 text-xs font-semibold text-muted">{currency}</span>
+        </span>
+      </button>
+    )
+  }
+
   const amountBox = (
     which: 'amount' | 'toAmount',
     value: string,
@@ -295,7 +420,11 @@ export function TransactionSheet() {
         type="button"
         onClick={() => setActive(which)}
         className={`w-full rounded-2xl px-3 py-2 text-center transition-colors ${
-          cross ? (isActive ? 'bg-accent/15 ring-1 ring-accent/50' : 'ring-1 ring-line') : ''
+          cross || extraInputs
+            ? isActive
+              ? 'bg-accent/15 ring-1 ring-accent/50'
+              : 'ring-1 ring-line'
+            : ''
         }`}
       >
         {label && <span className="block text-xs text-muted">{label}</span>}
@@ -576,6 +705,33 @@ export function TransactionSheet() {
             <Hash size={16} aria-hidden />
             {selectedTags.length ? selectedTags.map((tg) => tg.name).join(', ') : t('tags.title')}
           </Chip>
+          {isExpense && (
+            <Chip
+              active={splitOn}
+              onClick={() => {
+                const on = !splitOn
+                setSplitOn(on)
+                if (on && !splitPerson && people.length === 1) setSplitPerson(people[0]!)
+                if (!on && active === 'share') setActive('amount')
+              }}
+            >
+              <Users size={16} aria-hidden />
+              {t('split.chip')}
+            </Chip>
+          )}
+          {isExpense && (
+            <Chip
+              active={cashbackOpen}
+              onClick={() => {
+                const on = !cashbackOpen
+                setCashbackOpen(on)
+                setActive(on ? 'cashback' : 'amount')
+              }}
+            >
+              <BadgePercent size={16} aria-hidden />
+              {t('tx.cashback')}
+            </Chip>
+          )}
         </div>
 
         {(noteOpen || note) && (
@@ -587,10 +743,97 @@ export function TransactionSheet() {
           />
         )}
 
+        {isExpense && cashbackOpen && smallBox('cashback', cashback, t('tx.cashback'))}
+
+        {shared && (
+          <div className="flex flex-col gap-2.5 rounded-3xl bg-surface-2/40 p-3 ring-1 ring-line">
+            <TextField
+              value={splitPerson}
+              onChange={(e) => setSplitPerson(e.target.value)}
+              placeholder={t('split.personPlaceholder')}
+              aria-label={t('split.person')}
+              maxLength={40}
+            />
+            {people.length > 0 && (
+              <div className="-mx-1 flex gap-2 overflow-x-auto px-1">
+                {people.map((p) => (
+                  <Chip
+                    key={p}
+                    active={splitPerson.trim().toLowerCase() === p.toLowerCase()}
+                    onClick={() => setSplitPerson(p)}
+                  >
+                    {p}
+                  </Chip>
+                ))}
+              </div>
+            )}
+            {!editing && (
+              <Segmented<'me' | 'them'>
+                ariaLabel={t('split.payer')}
+                size="sm"
+                value={splitPayer}
+                onChange={(v) => {
+                  setSplitPayer(v)
+                  if (shareMode === 'custom') setShare('')
+                }}
+                options={[
+                  { value: 'me', label: t('split.iPaid') },
+                  { value: 'them', label: t('split.theyPaid') },
+                ]}
+              />
+            )}
+            <div className="flex flex-wrap gap-2">
+              <Chip active={shareMode === 'half'} onClick={() => setShareMode('half')}>
+                50 / 50
+              </Chip>
+              <Chip active={shareMode === 'all'} onClick={() => setShareMode('all')}>
+                {splitPayer === 'me' ? t('split.allTheirs') : t('split.allMine')}
+              </Chip>
+              <Chip
+                active={shareMode === 'custom'}
+                onClick={() => {
+                  setShareMode('custom')
+                  setActive('share')
+                }}
+              >
+                {t('split.custom')}
+              </Chip>
+            </div>
+            {shareMode === 'custom' &&
+              smallBox(
+                'share',
+                share,
+                splitPayer === 'me' ? t('split.theirPart') : t('split.myPart'),
+              )}
+            {amountMinor > 0 && splitPerson.trim() && shareMinor > 0 && (
+              <p
+                className={`px-1 text-sm ${shareMinor > amountMinor ? 'text-expense' : 'text-muted'}`}
+              >
+                {shareMinor > amountMinor
+                  ? t('split.tooMuch')
+                  : splitPayer === 'me'
+                    ? t('split.hintMe', {
+                        person: splitPerson.trim(),
+                        amount: formatMoney(shareMinor, currency, { lang }),
+                        mine: formatMoney(amountMinor - shareMinor, currency, { lang }),
+                      })
+                    : t('split.hintThem', {
+                        person: splitPerson.trim(),
+                        amount: formatMoney(shareMinor, currency, { lang }),
+                      })}
+              </p>
+            )}
+          </div>
+        )}
+
         <AmountPad
-          value={active === 'amount' ? amount : toAmount}
-          onChange={active === 'amount' ? setAmount : setToAmount}
-          decimals={decimalsOf(active === 'amount' ? currency : toCurrency)}
+          value={{ amount, toAmount, cashback, share }[active]}
+          onChange={
+            { amount: setAmount, toAmount: setToAmount, cashback: setCashback, share: setShare }[
+              active
+            ]
+          }
+          decimals={decimalsOf(active === 'toAmount' ? toCurrency : currency)}
           enabled={sheet.open && view === 'main'}
         />
 

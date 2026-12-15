@@ -15,6 +15,7 @@ import { useNavigate } from 'react-router-dom'
 import { setSetting, useSetting } from '../../shared/db/settings'
 import { ListRow } from '../../shared/ui/Field'
 import { DataSection } from '../backup/DataSection'
+import { SecuritySection } from '../security/SecuritySection'
 import { RatesSection } from '../rates/RatesSection'
 import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -139,6 +140,8 @@ export function MorePage() {
         <RatesSection />
 
         <DataSection />
+
+        <SecuritySection />
 
         <section>
           <SectionTitle>{t('more.appearance')}</SectionTitle>

@@ -1,6 +1,7 @@
 import {
   Baby,
   Cigarette,
+  Target,
   HeartHandshake,
   Receipt,
   School,
@@ -103,6 +104,7 @@ export const ICONS: Record<string, LucideIcon> = {
   banknote: Banknote,
   bitcoin: Bitcoin,
   sofa: Sofa,
+  target: Target,
   'spray-can': SprayCan,
   'tree-palm': TreePalm,
   'heart-handshake': HeartHandshake,

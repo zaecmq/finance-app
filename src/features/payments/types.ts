@@ -54,6 +54,12 @@ export interface Debt extends BaseEntity {
   txId?: string | null
   payments: DebtPayment[]
   closedAt?: number | null
+  /**
+   * Shared expense. "They owe me": my operation (splitId) holds the whole sum.
+   * "I owe" (they paid): when I pay back, the payment is a real expense in this category.
+   */
+  fromSplit?: boolean
+  categoryId?: string | null
 }
 
 /* ---------- Credits & installments ---------- */

@@ -11,6 +11,7 @@ import type {
 } from './types'
 import type { Holding, NetWorthSnapshot } from '../../features/savings/types'
 import type { Debt, Loan, Recurring } from '../../features/payments/types'
+import type { Goal } from '../../features/goals/types'
 
 /**
  * Local database (IndexedDB via Dexie).
@@ -31,6 +32,7 @@ export class FinanceDB extends Dexie {
   recurring!: EntityTable<Recurring, 'id'>
   debts!: EntityTable<Debt, 'id'>
   loans!: EntityTable<Loan, 'id'>
+  goals!: EntityTable<Goal, 'id'>
 
   constructor(name = 'finance-app') {
     super(name)
@@ -60,6 +62,11 @@ export class FinanceDB extends Dexie {
       loans: 'id, kind, updatedAt, deletedAt',
     })
 
+    // v4 (Phase 2b): savings goals and the emergency fund
+    this.version(4).stores({
+      goals: 'id, kind, updatedAt, deletedAt',
+    })
+
     // Keep sync metadata correct automatically on every write.
     for (const table of [
       this.accounts,
@@ -70,6 +77,7 @@ export class FinanceDB extends Dexie {
       this.recurring,
       this.debts,
       this.loans,
+      this.goals,
     ] as Table<BaseEntity, string>[]) {
       table.hook('creating', (_pk, obj: BaseEntity) => {
         const now = Date.now()
