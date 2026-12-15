@@ -13,7 +13,7 @@ import {
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAccountSheet, useQuickSheet, useTxSheet } from '../../app/nav'
-import { learnWords } from '../quick/parse'
+import { learnWords, noteWords } from '../quick/parse'
 import {
   useAccounts,
   useBalances,
@@ -196,9 +196,15 @@ export function TransactionSheet() {
     }
     if (editing) await db.transactions.update(editing.id, data)
     else await db.transactions.add(data as Transaction)
-    // quick input corrected → remember which category these words mean
-    if (sheet.prefill && !isTransfer && cat && cat !== sheet.prefill.categoryId)
-      void setSetting('quick.learned', learnWords(learned, sheet.prefill.words, cat))
+    // remember which category these words mean, so quick input guesses it next time:
+    // a corrected quick-input draft, a new operation with a short note, or a changed category
+    if (!isTransfer && cat) {
+      const words = sheet.prefill?.words.length ? sheet.prefill.words : noteWords(note)
+      const changed = sheet.prefill
+        ? cat !== sheet.prefill.categoryId
+        : !editing || editing.categoryId !== cat
+      if (words.length && changed) void setSetting('quick.learned', learnWords(learned, words, cat))
+    }
     void setSetting('tx.lastAccountId', accountId)
     toast(editing ? t('common.saved') : t('tx.added'))
     sheet.hide()

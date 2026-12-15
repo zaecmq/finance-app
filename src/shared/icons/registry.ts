@@ -1,5 +1,15 @@
 import {
   Baby,
+  Cigarette,
+  HeartHandshake,
+  Receipt,
+  School,
+  Shield,
+  Sofa,
+  SprayCan,
+  Tag,
+  TreePalm,
+  Undo2,
   BadgePercent,
   Banknote,
   Bitcoin,
@@ -92,6 +102,16 @@ export const ICONS: Record<string, LucideIcon> = {
   'piggy-bank': PiggyBank,
   banknote: Banknote,
   bitcoin: Bitcoin,
+  sofa: Sofa,
+  'spray-can': SprayCan,
+  'tree-palm': TreePalm,
+  'heart-handshake': HeartHandshake,
+  receipt: Receipt,
+  cigarette: Cigarette,
+  shield: Shield,
+  school: School,
+  undo: Undo2,
+  tag: Tag,
 }
 
 export const ICON_NAMES = Object.keys(ICONS)

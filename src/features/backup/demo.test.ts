@@ -12,7 +12,7 @@ describe('demo data + seed', () => {
     db = new FinanceDB('demo-1')
     await ensureSeed(db, (k) => k)
     await ensureSeed(db, (k) => k)
-    expect(await db.categories.count()).toBe(21)
+    expect(await db.categories.count()).toBe(38)
 
     await fillDemoData(db, new Date(2026, 11, 14, 23))
     const accounts = await db.accounts.toArray()

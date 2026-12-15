@@ -66,6 +66,23 @@ function currencyOf(word: string): string | null {
   return null
 }
 
+/** Two forms of one word: long common beginning (кава/кави, барбер/барбера). */
+export function sameWord(a: string, b: string): boolean {
+  if (a.length < 4 || b.length < 4) return false
+  let i = 0
+  while (i < a.length && i < b.length && a[i] === b[i]) i++
+  return i >= Math.max(3, Math.min(a.length, b.length) - 2)
+}
+
+/** Words of a short note that can be learned for its category ("Барбер" → ["барбер"]). */
+export function noteWords(note: string): string[] {
+  const words = note
+    .split(/\s+/)
+    .map(clean)
+    .filter((w) => w.length >= 3 && !/^\d/.test(w))
+  return words.length > 0 && words.length <= 3 ? words : []
+}
+
 const NUM = /^([+-])?([$€₴£])?(\d+(?:[.,]\d+)?)(к|k|тис|тыс)?([$€₴£]|[a-zа-яіїєґ.]+)?$/iu
 
 interface Token {
@@ -154,9 +171,11 @@ function findCategory(
   const cats = ctx.categories
   const byId = new Map(cats.map((c) => [c.id, c]))
   const words = tokens.filter((t) => !t.used && t.word && !/^\d/.test(t.word))
-  // 1. learned words (exact)
+  // 1. learned words: exact, then another form of the same word ("барбера" ~ "барбер")
+  const learnedKeys = Object.keys(ctx.learned)
   for (const t of words) {
-    const id = ctx.learned[t.word]
+    const id =
+      ctx.learned[t.word] ?? ctx.learned[learnedKeys.find((k) => sameWord(k, t.word)) ?? '']
     const c = id ? byId.get(id) : undefined
     if (c && (!prefer || c.kind === prefer)) return c
   }
@@ -184,10 +203,16 @@ function findCategory(
   for (const [key, stems] of entries) {
     if (stems.some((s) => s.includes(' ') && text.includes(s))) return byKey.get(key)
   }
+  // per word, the longest matching stem wins ("барбер" → beauty, not "бар" → café)
   for (const t of words) {
+    let best: { key: string; len: number } | null = null
     for (const [key, stems] of entries) {
-      if (stems.some((s) => !s.includes(' ') && stemMatch(t.word, s))) return byKey.get(key)
+      for (const st of stems) {
+        if (st.includes(' ') || !stemMatch(t.word, st)) continue
+        if (!best || st.length > best.len) best = { key, len: st.length }
+      }
     }
+    if (best) return byKey.get(best.key)
   }
   return undefined
 }

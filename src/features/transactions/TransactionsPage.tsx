@@ -16,6 +16,7 @@ import { GlassCard } from '../../shared/ui/GlassCard'
 import { EmptyState, Page } from '../../shared/ui/Page'
 import { toUAH } from '../insights/insights'
 import { useRates } from '../rates/useRates'
+import { AccountSwitch } from './AccountSwitch'
 import { FilterSheet } from './FilterSheet'
 import { activeFilterCount, filterTransactions, type TxFilter } from './filters'
 import { TransactionList } from './TransactionList'
@@ -88,12 +89,21 @@ export function TransactionsPage() {
     return { spent, income }
   }, [filtered, rates])
 
-  const count = activeFilterCount(filter)
+  // the account has its own switch at the top, so it isn't counted as a filter here
+  const count = activeFilterCount({ ...filter, accountId: undefined })
   const money = (v: number) =>
     hide ? '••••' : formatMoney(v, 'UAH', { lang: i18n.language, compactZeroFraction: true })
 
   return (
-    <Page title={t('transactions.title')}>
+    <Page
+      title={t('transactions.title')}
+      action={
+        <AccountSwitch
+          value={filter.accountId}
+          onChange={(id) => setFilter({ ...filter, accountId: id })}
+        />
+      }
+    >
       <div className="mx-auto flex max-w-3xl flex-col gap-4">
         <div className="flex gap-2">
           <label className="glass flex min-h-12 flex-1 items-center gap-2 rounded-2xl px-3">
@@ -134,7 +144,7 @@ export function TransactionsPage() {
         {count > 0 && (
           <button
             type="button"
-            onClick={() => setFilter({ text: filter.text })}
+            onClick={() => setFilter({ text: filter.text, accountId: filter.accountId })}
             className="self-start text-sm font-medium text-lavender"
           >
             {t('filters.resetAll')}

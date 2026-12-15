@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_CATEGORIES } from '../../shared/db/seed'
-import { learnWords, parseQuick, parseQuickLine, type QuickContext } from './parse'
+import { learnWords, noteWords, parseQuick, parseQuickLine, type QuickContext } from './parse'
 
 const categories = DEFAULT_CATEGORIES.map((c) => ({
   id: c.key,
@@ -178,5 +178,42 @@ describe('quick text input', () => {
       categoryId: undefined,
       note: 'Щось',
     })
+  })
+})
+
+describe('new categories', () => {
+  const full = DEFAULT_CATEGORIES.map((c) => ({
+    id: c.key,
+    name: c.key,
+    builtinKey: c.key,
+    kind: c.kind,
+  }))
+  const c2 = { ...ctx, categories: full }
+  it.each([
+    ['барбер 400', 'beauty'],
+    ['бензин 1500', 'car'],
+    ['спортзал 800', 'sport'],
+    ['корм коту 300', 'pets'],
+    ['донат зсу 500', 'charity'],
+    ['котлета 90', undefined],
+    ['епіцентр 1200', 'home'],
+    ['стипендія 2000', 'scholarship'],
+    ['продав навушники 1500', 'sale'],
+    ['таксі 150', 'transport'],
+  ])('%s → %s', (text, key) => {
+    expect(parseQuickLine(text, c2)?.categoryId).toBe(key)
+  })
+})
+
+describe('learning', () => {
+  it('another form of a learned word still matches', () => {
+    const learned = learnWords({}, ['барбер'], 'health')
+    expect(parseQuickLine('барбера 400', { ...ctx, learned })?.categoryId).toBe('health')
+    expect(parseQuickLine('барбершоп 400', { ...ctx, learned })?.categoryId).toBe('health')
+  })
+  it('noteWords: short notes only', () => {
+    expect(noteWords('Барбер')).toEqual(['барбер'])
+    expect(noteWords('Кава з Олегом')).toEqual(['кава', 'олегом'])
+    expect(noteWords('дуже довга нотатка про щось важливе')).toEqual([])
   })
 })

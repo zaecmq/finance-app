@@ -77,7 +77,11 @@ export function TransactionRow({ tx, ctx }: { tx: Transaction; ctx: ListContext 
       <span className="shrink-0 text-right">
         <span
           className={`tabular block font-semibold ${
-            tx.type === 'income' && !isDebt ? 'text-income' : isTransfer ? 'text-muted' : 'text-text'
+            tx.type === 'income' && !isDebt
+              ? 'text-income'
+              : isTransfer
+                ? 'text-muted'
+                : 'text-text'
           }`}
         >
           {amountText}
