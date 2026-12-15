@@ -40,6 +40,7 @@ const en: Messages = {
     displayCurrency: 'Total currency',
     chooseBalance: 'What counts in the total balance',
     pickBalance: 'Which balance to show',
+    onAccount: '{{amount}} in the account',
     chooseBalanceHint: 'Choose which accounts are included in the total on the home screen.',
     missingRates: 'Not counted yet (no rate): {{list}}',
     accounts: 'Accounts',

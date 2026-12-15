@@ -81,7 +81,8 @@ export function HomePage() {
 
   const { total, missing } = totalIn(displayCurrency, accounts, balances, rates)
   const selBalance = selected ? (balances.get(selected.id) ?? 0) : 0
-  const selApprox =
+  // the switch UAH/USD/EUR converts the account's money too; its own amount goes below
+  const selConverted =
     selected && selected.currency !== displayCurrency
       ? convert(selBalance, selected.currency, displayCurrency, rates)
       : null
@@ -131,19 +132,23 @@ export function HomePage() {
             animate={{ opacity: 1, scale: 1 }}
             className="tabular max-w-full truncate text-[48px] leading-none font-bold tracking-tight sm:text-[64px]"
           >
-            {selected ? money(selBalance, selected.currency) : money(total)}
+            {selected
+              ? selConverted !== null
+                ? money(selConverted)
+                : money(selBalance, selected.currency)
+              : money(total)}
           </motion.p>
-          {selApprox !== null && (
-            <p className="tabular mt-2 text-sm text-muted">≈ {money(selApprox)}</p>
+          {selected && selConverted !== null && (
+            <p className="tabular mt-2 text-sm text-muted">
+              {t('home.onAccount', { amount: money(selBalance, selected.currency) })}
+            </p>
           )}
           {!selected && missing.length > 0 && (
             <p className="mt-2 text-xs text-muted">
               {t('home.missingRates', { list: missing.join(', ') })}
             </p>
           )}
-          <div
-            className={`mt-5 w-56 ${selected && selected.currency === displayCurrency ? 'invisible' : ''}`}
-          >
+          <div className="mt-5 w-56">
             <Segmented<CurrencyCode>
               size="sm"
               ariaLabel={t('home.displayCurrency')}
@@ -226,7 +231,11 @@ export function HomePage() {
                   onClick={() => setHomeAccountId(selId === a.id ? undefined : a.id)}
                   aria-pressed={selId === a.id}
                   className={`glass flex w-40 shrink-0 snap-start flex-col gap-3 rounded-3xl p-3.5 text-left transition-shadow ${
-                    selId === a.id ? 'outline-2 -outline-offset-2 outline-accent' : a.includeInTotal ? '' : 'opacity-60'
+                    selId === a.id
+                      ? 'outline-2 -outline-offset-2 outline-accent'
+                      : a.includeInTotal
+                        ? ''
+                        : 'opacity-60'
                   }`}
                 >
                   <IconBadge icon={a.icon} color={a.color} size={36} />

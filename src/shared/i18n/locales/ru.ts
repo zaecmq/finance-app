@@ -40,6 +40,7 @@ const ru: Messages = {
     displayCurrency: 'Валюта итога',
     chooseBalance: 'Что входит в общий баланс',
     pickBalance: 'Какой баланс показать',
+    onAccount: 'на счёте {{amount}}',
     chooseBalanceHint: 'Выбери счета, которые учитываются в общей сумме на главной.',
     missingRates: 'Без курса пока не учтено: {{list}}',
     accounts: 'Счета',

@@ -38,6 +38,7 @@ const uk = {
     displayCurrency: 'Валюта підсумку',
     chooseBalance: 'Що входить у загальний баланс',
     pickBalance: 'Який баланс показати',
+    onAccount: 'на рахунку {{amount}}',
     chooseBalanceHint: 'Вибери рахунки, які рахуються в загальній сумі на головній.',
     missingRates: 'Без курсу ще не враховано: {{list}}',
     accounts: 'Рахунки',
