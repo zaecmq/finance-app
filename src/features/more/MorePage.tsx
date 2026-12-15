@@ -1,4 +1,5 @@
 import {
+  CalendarCheck,
   CalendarClock,
   CheckCircle2,
   Download,
@@ -91,6 +92,12 @@ export function MorePage() {
               title={t('accounts.title')}
               subtitle={t('more.accountsHint')}
               onClick={() => navigate('/accounts')}
+            />
+            <ListRow
+              icon={navIcon(CalendarCheck)}
+              title={t('payments.title')}
+              subtitle={t('more.paymentsHint')}
+              onClick={() => navigate('/payments')}
             />
             <ListRow
               icon={navIcon(Shapes)}

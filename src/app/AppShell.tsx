@@ -9,6 +9,11 @@ import { HoldingForm } from '../features/savings/HoldingForm'
 import { TopUpSheet } from '../features/savings/TopUpSheet'
 import { useNetWorthSnapshot } from '../features/savings/useNetWorthSnapshot'
 import { TransactionSheet } from '../features/transactions/TransactionSheet'
+import { DebtDetails, DebtForm } from '../features/payments/DebtSheets'
+import { LoanDetails, LoanForm } from '../features/payments/LoanSheets'
+import { RecurringForm } from '../features/payments/RecurringForm'
+import { useAutoRecurring } from '../features/payments/useAutoRecurring'
+import { QuickSheet } from '../features/quick/QuickSheet'
 import { DebugOverlay } from '../shared/ui/DebugOverlay'
 import { ToastHost } from '../shared/ui/Toast'
 import { NAV_ITEMS, useTxSheet } from './nav'
@@ -23,6 +28,7 @@ export function AppShell() {
   const showAdd = useTxSheet((s) => s.show)
   const { pathname } = useLocation()
   useNetWorthSnapshot()
+  useAutoRecurring()
   const showFab = !['/more', '/accounts', '/categories'].includes(pathname)
 
   return (
@@ -134,6 +140,12 @@ export function AppShell() {
       <HoldingDetails />
       <HoldingForm />
       <TopUpSheet />
+      <QuickSheet />
+      <RecurringForm />
+      <DebtDetails />
+      <DebtForm />
+      <LoanDetails />
+      <LoanForm />
       <ToastHost />
       <DebugOverlay />
     </div>

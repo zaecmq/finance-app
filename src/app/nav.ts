@@ -1,6 +1,7 @@
 import { ChartPie, Ellipsis, House, PiggyBank, ReceiptText, type LucideIcon } from 'lucide-react'
 import { create } from 'zustand'
 import type { TransactionType } from '../shared/db/types'
+import type { QuickDraft } from '../features/quick/parse'
 
 export interface NavItem {
   to: string
@@ -22,7 +23,10 @@ interface TxSheetState {
   type: TransactionType
   editId: string | null
   accountId: string | null
+  /** a draft from the quick text input, to correct before saving */
+  prefill: QuickDraft | null
   show: (type?: TransactionType, accountId?: string) => void
+  showDraft: (draft: QuickDraft) => void
   edit: (id: string) => void
   hide: () => void
 }
@@ -32,9 +36,18 @@ export const useTxSheet = create<TxSheetState>((set) => ({
   type: 'expense',
   editId: null,
   accountId: null,
+  prefill: null,
   show: (type = 'expense', accountId) =>
-    set({ open: true, type, editId: null, accountId: accountId ?? null }),
-  edit: (id) => set({ open: true, editId: id }),
+    set({ open: true, type, editId: null, accountId: accountId ?? null, prefill: null }),
+  showDraft: (draft) =>
+    set({
+      open: true,
+      type: draft.type,
+      editId: null,
+      accountId: draft.accountId ?? null,
+      prefill: draft,
+    }),
+  edit: (id) => set({ open: true, editId: id, prefill: null }),
   hide: () => set({ open: false }),
 }))
 
@@ -50,5 +63,18 @@ export const useAccountSheet = create<AccountSheetState>((set) => ({
   open: false,
   editId: null,
   show: (editId) => set({ open: true, editId: editId ?? null }),
+  hide: () => set({ open: false }),
+}))
+
+/** Quick text input sheet ("кава 60"). */
+export const useQuickSheet = create<{
+  open: boolean
+  text: string
+  show: (text?: string) => void
+  hide: () => void
+}>((set) => ({
+  open: false,
+  text: '',
+  show: (text = '') => set({ open: true, text }),
   hide: () => set({ open: false }),
 }))

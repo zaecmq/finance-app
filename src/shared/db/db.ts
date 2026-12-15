@@ -10,13 +10,14 @@ import type {
   Transaction,
 } from './types'
 import type { Holding, NetWorthSnapshot } from '../../features/savings/types'
+import type { Debt, Loan, Recurring } from '../../features/payments/types'
 
 /**
  * Local database (IndexedDB via Dexie).
  *
  * MIGRATIONS: never edit an existing `version(n)` block after it has shipped.
  * To change the schema add `this.version(n + 1).stores({...}).upgrade(tx => ...)`.
- * v2 adds holdings + snapshots. Later: recurring, goals, debts, loans, splits, trades, wishlist, reminders.
+ * v2 adds holdings + snapshots, v3 recurring + debts + loans. Later: goals, splits, trades, wishlist.
  */
 export class FinanceDB extends Dexie {
   accounts!: EntityTable<Account, 'id'>
@@ -27,6 +28,9 @@ export class FinanceDB extends Dexie {
   ratesCache!: Table<RateCacheRow, string>
   holdings!: EntityTable<Holding, 'id'>
   snapshots!: Table<NetWorthSnapshot, string>
+  recurring!: EntityTable<Recurring, 'id'>
+  debts!: EntityTable<Debt, 'id'>
+  loans!: EntityTable<Loan, 'id'>
 
   constructor(name = 'finance-app') {
     super(name)
@@ -47,6 +51,15 @@ export class FinanceDB extends Dexie {
       snapshots: 'date',
     })
 
+    // v3 (Phase 2): regular payments, personal debts, credits & installments
+    this.version(3).stores({
+      transactions:
+        'id, type, accountId, toAccountId, categoryId, date, *tagIds, externalId, splitId, recurringId, debtId, loanId, updatedAt, deletedAt, [accountId+date]',
+      recurring: 'id, active, updatedAt, deletedAt',
+      debts: 'id, direction, updatedAt, deletedAt',
+      loans: 'id, kind, updatedAt, deletedAt',
+    })
+
     // Keep sync metadata correct automatically on every write.
     for (const table of [
       this.accounts,
@@ -54,6 +67,9 @@ export class FinanceDB extends Dexie {
       this.categories,
       this.tags,
       this.holdings,
+      this.recurring,
+      this.debts,
+      this.loans,
     ] as Table<BaseEntity, string>[]) {
       table.hook('creating', (_pk, obj: BaseEntity) => {
         const now = Date.now()

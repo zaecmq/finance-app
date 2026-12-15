@@ -2,6 +2,7 @@ import { addDays, addMonths, startOfDay } from 'date-fns'
 import type { FinanceDB } from '../../shared/db/db'
 import type { Account, Tag, Transaction } from '../../shared/db/types'
 import type { Holding } from '../savings/types'
+import type { Debt, Loan, Recurring } from '../payments/types'
 import { newId } from '../../shared/lib/id'
 
 /** Small deterministic random generator so demo data looks the same every time. */
@@ -326,11 +327,147 @@ export async function fillDemoData(db: FinanceDB, now = new Date()): Promise<voi
     }),
   ]
 
+  // regular payments, a credit, an installment and two personal debts
+  const day = (offset: number, months = 0) =>
+    addMonths(addDays(today, offset), months).getTime() + 10 * 3_600_000
+  const subsCat = byKey('subscriptions')
+  const recurring: Recurring[] = [
+    {
+      name: 'Netflix',
+      amount: 29_900,
+      freq: 'month',
+      startDate: day(3),
+      auto: false,
+      categoryId: subsCat,
+      icon: 'repeat',
+      color: '#6366F1',
+    },
+    {
+      name: 'Spotify',
+      amount: 9_900,
+      freq: 'month',
+      startDate: day(-20, 1),
+      auto: true,
+      categoryId: subsCat,
+      icon: 'repeat',
+      color: '#6366F1',
+    },
+    {
+      name: 'Оренда',
+      amount: 1_200_000,
+      freq: 'month',
+      startDate: day(12),
+      auto: false,
+      categoryId: byKey('rent'),
+      icon: 'house',
+      color: '#8B5CF6',
+    },
+    {
+      name: 'Інтернет',
+      amount: 25_000,
+      freq: 'month',
+      startDate: day(-1),
+      auto: false,
+      categoryId: byKey('utilities'),
+      icon: 'zap',
+      color: '#EAB308',
+    },
+  ].map(
+    (r) =>
+      ({
+        id: newId(),
+        type: 'expense',
+        currency: 'UAH',
+        accountId: card.id,
+        tagIds: [],
+        every: 1,
+        done: 0,
+        active: true,
+        ...r,
+      }) as unknown as Recurring,
+  )
+  const loansCat = byKey('loans')
+  const loans: Loan[] = [
+    {
+      id: newId(),
+      kind: 'installment',
+      name: 'iPhone 16',
+      lender: 'monobank',
+      principal: 4_200_000,
+      currency: 'UAH',
+      rate: 0,
+      monthlyFeePct: 1.9,
+      oneTimeFee: 0,
+      method: 'equal',
+      count: 6,
+      startDate: day(-65),
+      firstPayment: day(5, -2),
+      accountId: card.id,
+      categoryId: loansCat,
+      note: '',
+      icon: 'landmark',
+      color: '#64748B',
+      paid: [1, 2].map((n) => ({ n, date: day(5, n - 3), amount: 779_800 })),
+    } as Loan,
+    {
+      id: newId(),
+      kind: 'credit',
+      name: 'Кредит на ремонт',
+      lender: 'ПриватБанк',
+      principal: 10_000_000,
+      currency: 'UAH',
+      rate: 24,
+      monthlyFeePct: 0,
+      oneTimeFee: 50_000,
+      method: 'annuity',
+      count: 12,
+      startDate: day(-40),
+      firstPayment: day(20, -1),
+      accountId: card.id,
+      categoryId: loansCat,
+      note: '',
+      icon: 'landmark',
+      color: '#64748B',
+      paid: [{ n: 1, date: day(20, -1), amount: 945_596 }],
+    } as Loan,
+  ]
+  const debts: Debt[] = [
+    {
+      id: newId(),
+      direction: 'owed_to_me',
+      person: 'Олег',
+      amount: 150_000,
+      currency: 'UAH',
+      date: day(-10),
+      dueDate: day(2),
+      note: 'до зарплати',
+      payments: [],
+    } as unknown as Debt,
+    {
+      id: newId(),
+      direction: 'i_owe',
+      person: 'Брат',
+      amount: 20_000,
+      currency: 'USD',
+      date: day(-30),
+      dueDate: null,
+      note: '',
+      payments: [{ id: newId(), date: day(-5), amount: 5_000 }],
+    } as unknown as Debt,
+  ]
+
   const now0 = Date.now()
-  await db.transaction('rw', [db.accounts, db.transactions, db.tags, db.holdings], async () => {
-    await db.accounts.bulkAdd([card, cash, usd, jar])
-    await db.tags.bulkAdd([tagTrip, tagHome])
-    await db.transactions.bulkAdd(txs.filter((t) => t.date <= now0))
-    await db.holdings.bulkAdd(holdings)
-  })
+  await db.transaction(
+    'rw',
+    [db.accounts, db.transactions, db.tags, db.holdings, db.recurring, db.loans, db.debts],
+    async () => {
+      await db.accounts.bulkAdd([card, cash, usd, jar])
+      await db.tags.bulkAdd([tagTrip, tagHome])
+      await db.transactions.bulkAdd(txs.filter((t) => t.date <= now0))
+      await db.holdings.bulkAdd(holdings)
+      await db.recurring.bulkAdd(recurring)
+      await db.loans.bulkAdd(loans)
+      await db.debts.bulkAdd(debts)
+    },
+  )
 }

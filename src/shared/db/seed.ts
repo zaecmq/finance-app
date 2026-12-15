@@ -23,6 +23,7 @@ export const DEFAULT_CATEGORIES: SeedCategory[] = [
   { key: 'gifts', kind: 'expense', icon: 'gift', color: '#F97316' },
   { key: 'education', kind: 'expense', icon: 'graduation-cap', color: '#14B8A6' },
   { key: 'tech', kind: 'expense', icon: 'laptop', color: '#A78BFA' },
+  { key: 'loans', kind: 'expense', icon: 'landmark', color: '#64748B' },
   { key: 'other', kind: 'expense', icon: 'circle-ellipsis', color: '#94A3B8' },
   { key: 'salary', kind: 'income', icon: 'briefcase', color: '#22C55E' },
   { key: 'side_job', kind: 'income', icon: 'hammer', color: '#14B8A6' },
@@ -51,5 +52,34 @@ export async function ensureSeed(db: FinanceDB, names: (key: string) => string):
     )
     await db.categories.bulkAdd(rows)
     await db.settings.put({ key: SEED_FLAG, value: true, updatedAt: Date.now() })
+  })
+  await addNewBuiltins(db, names)
+}
+
+const SEED_V2 = 'seed.categories.v2'
+
+/** Built-in categories added in later versions ("Кредити" in v0.4) for people who already have data. */
+async function addNewBuiltins(db: FinanceDB, names: (key: string) => string) {
+  await db.transaction('rw', db.categories, db.settings, async () => {
+    if (await db.settings.get(SEED_V2)) return
+    const all = await db.categories.toArray()
+    const have = new Set(all.map((c) => c.builtinKey).filter(Boolean))
+    const maxOrder = all.reduce((m, c) => Math.max(m, c.order), 0)
+    const missing = DEFAULT_CATEGORIES.filter((c) => !have.has(c.key))
+    if (missing.length)
+      await db.categories.bulkAdd(
+        missing.map(
+          (c, i) =>
+            ({
+              name: names(c.key),
+              builtinKey: c.key,
+              kind: c.kind,
+              icon: c.icon,
+              color: c.color,
+              order: maxOrder + 1 + i,
+            }) as Category,
+        ),
+      )
+    await db.settings.put({ key: SEED_V2, value: true, updatedAt: Date.now() })
   })
 }

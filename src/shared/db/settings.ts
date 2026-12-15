@@ -10,6 +10,8 @@ export interface Settings {
   'tx.lastAccountId': string | null
   /** ms of the last successful export */
   'backup.lastExportAt': number | null
+  /** quick input: word → category id, learned from the user's corrections */
+  'quick.learned': Record<string, string>
 }
 
 export const SETTING_DEFAULTS: Settings = {
@@ -17,6 +19,7 @@ export const SETTING_DEFAULTS: Settings = {
   'period.startDay': 1,
   'tx.lastAccountId': null,
   'backup.lastExportAt': null,
+  'quick.learned': {},
 }
 
 export async function getSetting<K extends keyof Settings>(key: K): Promise<Settings[K]> {

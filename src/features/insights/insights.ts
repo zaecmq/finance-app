@@ -1,3 +1,4 @@
+import { countsInStats } from '../../shared/lib/tx'
 import { eachDayOfInterval, isWeekend } from 'date-fns'
 import type { Category, Transaction } from '../../shared/db/types'
 import { daysElapsed, inPeriod, previousPeriod, type Period } from '../../shared/lib/period'
@@ -65,7 +66,7 @@ export function computeInsights(
   let income = 0
 
   for (const tx of transactions) {
-    if (tx.deletedAt || tx.type === 'transfer') continue
+    if (tx.deletedAt || !countsInStats(tx)) continue
     const uah = toUAH(tx, rates)
     if (uah === null) continue
     if (inPeriod(tx.date, period)) {

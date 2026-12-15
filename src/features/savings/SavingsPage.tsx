@@ -15,6 +15,8 @@ import { Segmented } from '../../shared/ui/Segmented'
 import { formatFloat, Ticker } from '../../shared/ui/Ticker'
 import { totalIn } from '../accounts/balances'
 import { useRates } from '../rates/useRates'
+import { liabilities } from '../payments/calc'
+import { useDebts, useLoans } from '../payments/hooks'
 import { upcomingPayouts } from './calc'
 import { CoinBadge, HoldingCard, KIND_META, relativeDay } from './HoldingCard'
 import { savingsTotals, useHoldingStates, useNow, valueIn } from './hooks'
@@ -40,6 +42,8 @@ export function SavingsPage() {
 
   const totals = savingsTotals(items, displayCurrency, rates)
   const accTotal = totalIn(displayCurrency, accounts, balances, rates).total
+  const debt = liabilities(useLoans(), useDebts(), rates, displayCurrency)
+  const debtNet = debt.owed - debt.owe
   const byName = new Map(items.map((x) => [x.holding.id, x.holding]))
   const active = items.filter((x) => !x.holding.archived)
   const archived = items.filter((x) => x.holding.archived)
@@ -131,7 +135,7 @@ export function SavingsPage() {
                 <TrendingUp size={14} /> {t('savings.netWorth')}
               </p>
               <Ticker
-                base={accTotal + totals.value}
+                base={accTotal + totals.value + debtNet}
                 perSecond={totals.perSecond}
                 at={now}
                 currency={displayCurrency}
@@ -139,6 +143,11 @@ export function SavingsPage() {
                 hidden={hide}
                 className="block font-semibold"
               />
+              {debtNet !== 0 && (
+                <p className="text-xs text-muted">
+                  {t('savings.withDebts', { value: m(debtNet, displayCurrency, true) })}
+                </p>
+              )}
             </div>
           </div>
           {(totals.missing.length > 0 || pricesError) && (

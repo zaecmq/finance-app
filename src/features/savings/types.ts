@@ -117,6 +117,8 @@ export interface NetWorthSnapshot {
   netWorth: number
   accounts: number
   savings: number
+  /** loans + debts I owe minus what others owe me (since v0.4) */
+  debts?: number
   updatedAt: number
 }
 

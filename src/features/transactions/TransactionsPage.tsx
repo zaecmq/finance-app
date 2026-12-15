@@ -1,3 +1,4 @@
+import { countsInStats } from '../../shared/lib/tx'
 import { ReceiptText, Search, SlidersHorizontal, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -78,6 +79,7 @@ export function TransactionsPage() {
     let spent = 0
     let income = 0
     for (const tx of filtered) {
+      if (!countsInStats(tx)) continue
       const v = toUAH(tx, rates)
       if (v === null) continue
       if (tx.type === 'expense') spent += v

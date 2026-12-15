@@ -2,6 +2,7 @@ import { format } from 'date-fns'
 import type { FinanceDB } from '../../shared/db/db'
 import type { Account, Category, Tag, Transaction } from '../../shared/db/types'
 import type { Holding, NetWorthSnapshot } from '../savings/types'
+import type { Debt, Loan, Recurring } from '../payments/types'
 import { toMajor } from '../../shared/lib/money'
 
 export const BACKUP_APP = 'finance-app'
@@ -19,20 +20,37 @@ export interface Backup {
     /** since schema v2 */
     holdings?: Holding[]
     snapshots?: NetWorthSnapshot[]
+    /** since schema v3 */
+    recurring?: Recurring[]
+    debts?: Debt[]
+    loans?: Loan[]
   }
 }
 
 export async function exportData(db: FinanceDB): Promise<Backup> {
-  const [accounts, transactions, categories, tags, settings, holdings, snapshots] =
-    await Promise.all([
-      db.accounts.toArray(),
-      db.transactions.toArray(),
-      db.categories.toArray(),
-      db.tags.toArray(),
-      db.settings.toArray(),
-      db.holdings.toArray(),
-      db.snapshots.toArray(),
-    ])
+  const [
+    accounts,
+    transactions,
+    categories,
+    tags,
+    settings,
+    holdings,
+    snapshots,
+    recurring,
+    debts,
+    loans,
+  ] = await Promise.all([
+    db.accounts.toArray(),
+    db.transactions.toArray(),
+    db.categories.toArray(),
+    db.tags.toArray(),
+    db.settings.toArray(),
+    db.holdings.toArray(),
+    db.snapshots.toArray(),
+    db.recurring.toArray(),
+    db.debts.toArray(),
+    db.loans.toArray(),
+  ])
   return {
     app: BACKUP_APP,
     schemaVersion: db.verno,
@@ -46,6 +64,9 @@ export async function exportData(db: FinanceDB): Promise<Backup> {
       settings,
       holdings,
       snapshots,
+      recurring,
+      debts,
+      loans,
     },
   }
 }
@@ -85,11 +106,17 @@ export async function importData(db: FinanceDB, b: Backup): Promise<void> {
     db.settings,
     db.holdings,
     db.snapshots,
+    db.recurring,
+    db.debts,
+    db.loans,
   ]
   await db.transaction('rw', tables, async () => {
     await Promise.all(tables.map((t) => t.clear()))
     await db.holdings.bulkPut(b.data.holdings ?? [])
     await db.snapshots.bulkPut(b.data.snapshots ?? [])
+    await db.recurring.bulkPut(b.data.recurring ?? [])
+    await db.debts.bulkPut(b.data.debts ?? [])
+    await db.loans.bulkPut(b.data.loans ?? [])
     await db.accounts.bulkPut(b.data.accounts)
     await db.transactions.bulkPut(b.data.transactions)
     await db.categories.bulkPut(b.data.categories)
@@ -108,6 +135,9 @@ export async function clearAll(db: FinanceDB): Promise<void> {
     db.settings,
     db.holdings,
     db.snapshots,
+    db.recurring,
+    db.debts,
+    db.loans,
   ]
   await db.transaction('rw', tables, async () => {
     await Promise.all(tables.map((t) => t.clear()))

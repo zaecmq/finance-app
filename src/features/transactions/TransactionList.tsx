@@ -1,4 +1,5 @@
-import { ArrowLeftRight } from 'lucide-react'
+import { countsInStats } from '../../shared/lib/tx'
+import { ArrowLeftRight, HandCoins } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useTxSheet } from '../../app/nav'
@@ -27,7 +28,12 @@ export function TransactionRow({ tx, ctx }: { tx: Transaction; ctx: ListContext 
   const to = tx.toAccountId ? ctx.accounts.get(tx.toAccountId) : undefined
 
   const isTransfer = tx.type === 'transfer'
-  const title = isTransfer ? t('actions.transfer') : catName(cat)
+  const isDebt = !!tx.debtId
+  const title = isTransfer
+    ? t('actions.transfer')
+    : isDebt
+      ? t(tx.type === 'expense' ? 'debts.txOut' : 'debts.txIn')
+      : catName(cat)
   const tagNames = tx.tagIds
     .map((id) => ctx.tags.get(id)?.name)
     .filter(Boolean)
@@ -55,6 +61,8 @@ export function TransactionRow({ tx, ctx }: { tx: Transaction; ctx: ListContext 
     >
       {isTransfer ? (
         <IconBadge icon={ArrowLeftRight} color="#A78BFA" size={42} />
+      ) : isDebt ? (
+        <IconBadge icon={HandCoins} color="#F59E0B" size={42} />
       ) : (
         <IconBadge
           icon={cat?.icon ?? 'circle-ellipsis'}
@@ -69,7 +77,7 @@ export function TransactionRow({ tx, ctx }: { tx: Transaction; ctx: ListContext 
       <span className="shrink-0 text-right">
         <span
           className={`tabular block font-semibold ${
-            tx.type === 'income' ? 'text-income' : isTransfer ? 'text-muted' : 'text-text'
+            tx.type === 'income' && !isDebt ? 'text-income' : isTransfer ? 'text-muted' : 'text-text'
           }`}
         >
           {amountText}
@@ -111,7 +119,7 @@ export function TransactionList({
         out.push(g)
       }
       g.items.push(tx)
-      if (tx.type === 'expense') g.spent += toUAH(tx, rates) ?? 0
+      if (tx.type === 'expense' && countsInStats(tx)) g.spent += toUAH(tx, rates) ?? 0
     }
     return out
   }, [txs, limit, rates])

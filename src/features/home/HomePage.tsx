@@ -7,12 +7,14 @@ import {
   Eye,
   EyeOff,
   FlaskConical,
+  PencilLine,
   Plus,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
-import { useAccountSheet, useTxSheet } from '../../app/nav'
+import { useAccountSheet, useQuickSheet, useTxSheet } from '../../app/nav'
+import { UpcomingHomeCard } from '../payments/PaymentsPage'
 import {
   useAccounts,
   useBalances,
@@ -48,6 +50,7 @@ export function HomePage() {
   const { hideAmounts, toggleHideAmounts, displayCurrency, setDisplayCurrency } = usePrefs()
   const showTx = useTxSheet((s) => s.show)
   const showAccount = useAccountSheet((s) => s.show)
+  const showQuick = useQuickSheet((s) => s.show)
   const ready = useDataReady()
   const allAccounts = useAccounts()
   const accounts = allAccounts.filter((a) => !a.archived)
@@ -139,6 +142,16 @@ export function HomePage() {
               onClick={() => showTx('transfer')}
             />
           </div>
+          {accounts.length > 0 && (
+            <button
+              type="button"
+              onClick={() => showQuick()}
+              className="glass mt-6 flex min-h-12 w-full max-w-sm items-center gap-2.5 rounded-full px-4 text-left text-[15px] text-muted transition-colors hover:text-text"
+            >
+              <PencilLine size={18} className="shrink-0 text-lavender" aria-hidden />
+              <span className="truncate">{t('quick.homePlaceholder')}</span>
+            </button>
+          )}
         </section>
 
         {noAccounts && (
@@ -213,6 +226,8 @@ export function HomePage() {
             <InsightsCarousel />
           </section>
         )}
+
+        <UpcomingHomeCard />
 
         <SavingsHomeCard />
 

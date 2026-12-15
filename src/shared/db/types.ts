@@ -57,6 +57,12 @@ export interface Transaction extends BaseEntity {
   /** id from an import (Monobank) to avoid duplicates */
   externalId?: string
   splitId?: string
+  /** created from a regular payment */
+  recurringId?: string
+  /** money lent / borrowed / returned: changes balances, but is not a real expense or income */
+  debtId?: string
+  /** a credit / installment payment */
+  loanId?: string
   cashback?: number
   receiptImage?: Blob
 }

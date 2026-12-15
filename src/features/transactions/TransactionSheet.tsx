@@ -8,10 +8,12 @@ import {
   PencilLine,
   Plus,
   Trash2,
+  Type,
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useAccountSheet, useTxSheet } from '../../app/nav'
+import { useAccountSheet, useQuickSheet, useTxSheet } from '../../app/nav'
+import { learnWords } from '../quick/parse'
 import {
   useAccounts,
   useBalances,
@@ -52,6 +54,8 @@ export function TransactionSheet() {
   const catName = useCategoryName()
   const { rates } = useRates()
   const lastAccountId = useSetting('tx.lastAccountId')
+  const learned = useSetting('quick.learned')
+  const showQuick = useQuickSheet((s) => s.show)
   const editing = useLiveQuery(
     () => (sheet.editId ? db.transactions.get(sheet.editId) : undefined),
     [sheet.editId],
@@ -74,6 +78,8 @@ export function TransactionSheet() {
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   const byId = useMemo(() => new Map(allAccounts.map((a) => [a.id, a])), [allAccounts])
+  /** editing an operation or correcting a quick-input draft: pick category, then "Save" */
+  const draftMode = !!editing || !!sheet.prefill
 
   // initialise when opening
   useEffect(() => {
@@ -97,6 +103,21 @@ export function TransactionSheet() {
       setCategoryId(editing.categoryId)
       return
     }
+    const pre = sheet.prefill
+    if (pre) {
+      setType(pre.type)
+      setAmount(toInput(pre.amount, pre.currency))
+      setAccountId(pre.accountId ?? accounts[0]?.id ?? '')
+      setToAccountId(pre.toAccountId ?? accounts.find((a) => a.id !== pre.accountId)?.id ?? '')
+      const toCur = pre.toAccountId ? byId.get(pre.toAccountId)?.currency : undefined
+      setToAmount(pre.toAmount !== undefined && toCur ? toInput(pre.toAmount, toCur) : '')
+      setDay(toDateInput(pre.date))
+      setNote(pre.note)
+      setNoteOpen(!!pre.note)
+      setTagIds([])
+      setCategoryId(pre.categoryId)
+      return
+    }
     const first =
       (sheet.accountId && byId.get(sheet.accountId)?.id) ||
       (lastAccountId && accounts.find((a) => a.id === lastAccountId)?.id) ||
@@ -113,7 +134,7 @@ export function TransactionSheet() {
     setTagIds([])
     setCategoryId(undefined)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run on open / when the record loads
-  }, [sheet.open, sheet.editId, editing?.id])
+  }, [sheet.open, sheet.editId, editing?.id, sheet.prefill])
 
   const account = byId.get(accountId)
   const toAccount = byId.get(toAccountId)
@@ -170,11 +191,14 @@ export function TransactionSheet() {
       categoryId: isTransfer ? undefined : cat,
       tagIds,
       note: note.trim(),
-      date: composeDate(day, editing?.date),
-      source: editing?.source ?? 'manual',
+      date: composeDate(day, editing?.date ?? sheet.prefill?.date),
+      source: editing?.source ?? (sheet.prefill ? 'quick_text' : 'manual'),
     }
     if (editing) await db.transactions.update(editing.id, data)
     else await db.transactions.add(data as Transaction)
+    // quick input corrected → remember which category these words mean
+    if (sheet.prefill && !isTransfer && cat && cat !== sheet.prefill.categoryId)
+      void setSetting('quick.learned', learnWords(learned, sheet.prefill.words, cat))
     void setSetting('tx.lastAccountId', accountId)
     toast(editing ? t('common.saved') : t('tx.added'))
     sheet.hide()
@@ -191,7 +215,7 @@ export function TransactionSheet() {
   const pickCategory = (c: Category | null) => {
     if (!c) {
       setCategoryId(undefined)
-      if (editing) setView('main')
+      if (draftMode) setView('main')
       else void save(null)
       return
     }
@@ -200,7 +224,7 @@ export function TransactionSheet() {
       return
     }
     setCategoryId(c.id)
-    if (editing) {
+    if (draftMode) {
       setParentView(null)
       setView('main')
     } else void save(c.id)
@@ -476,7 +500,7 @@ export function TransactionSheet() {
         ) : (
           <div className="flex gap-2">
             {accountChip(account, () => setView('from'), t('tx.account'))}
-            {editing && (
+            {draftMode && (
               <button
                 type="button"
                 onClick={() => setView('category')}
@@ -497,6 +521,17 @@ export function TransactionSheet() {
         )}
 
         <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+          {!draftMode && (
+            <Chip
+              onClick={() => {
+                sheet.hide()
+                showQuick()
+              }}
+            >
+              <Type size={16} aria-hidden />
+              {t('quick.chip')}
+            </Chip>
+          )}
           <label className="relative">
             <Chip>
               <CalendarDays size={16} aria-hidden />
@@ -539,7 +574,7 @@ export function TransactionSheet() {
           enabled={sheet.open && view === 'main'}
         />
 
-        {isTransfer || editing ? (
+        {isTransfer || draftMode ? (
           <PrimaryButton disabled={!canContinue} onClick={() => void save()}>
             <Check size={18} />
             {t('common.save')}
