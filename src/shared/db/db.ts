@@ -12,6 +12,7 @@ import type {
 import type { Holding, NetWorthSnapshot } from '../../features/savings/types'
 import type { Debt, Loan, Recurring } from '../../features/payments/types'
 import type { Goal } from '../../features/goals/types'
+import type { Wish } from '../../features/wishlist/types'
 
 /**
  * Local database (IndexedDB via Dexie).
@@ -33,6 +34,7 @@ export class FinanceDB extends Dexie {
   debts!: EntityTable<Debt, 'id'>
   loans!: EntityTable<Loan, 'id'>
   goals!: EntityTable<Goal, 'id'>
+  wishlist!: EntityTable<Wish, 'id'>
 
   constructor(name = 'finance-app') {
     super(name)
@@ -67,6 +69,11 @@ export class FinanceDB extends Dexie {
       goals: 'id, kind, updatedAt, deletedAt',
     })
 
+    // v5 (Phase 4): wishlist with the 24-hour rule
+    this.version(5).stores({
+      wishlist: 'id, status, updatedAt, deletedAt',
+    })
+
     // Keep sync metadata correct automatically on every write.
     for (const table of [
       this.accounts,
@@ -78,6 +85,7 @@ export class FinanceDB extends Dexie {
       this.debts,
       this.loans,
       this.goals,
+      this.wishlist,
     ] as Table<BaseEntity, string>[]) {
       table.hook('creating', (_pk, obj: BaseEntity) => {
         const now = Date.now()

@@ -13,6 +13,7 @@ import { DebtDetails, DebtForm } from '../features/payments/DebtSheets'
 import { LoanDetails, LoanForm } from '../features/payments/LoanSheets'
 import { RecurringForm } from '../features/payments/RecurringForm'
 import { useAutoRecurring } from '../features/payments/useAutoRecurring'
+import { useReminders } from '../features/reminders/useReminders'
 import { QuickSheet } from '../features/quick/QuickSheet'
 import { DebugOverlay } from '../shared/ui/DebugOverlay'
 import { ToastHost } from '../shared/ui/Toast'
@@ -29,6 +30,7 @@ export function AppShell() {
   const { pathname } = useLocation()
   useNetWorthSnapshot()
   useAutoRecurring()
+  useReminders()
   const showFab = !['/more', '/accounts', '/categories'].includes(pathname)
 
   return (

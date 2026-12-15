@@ -4,6 +4,7 @@ import type { Account, Tag, Transaction } from '../../shared/db/types'
 import type { Holding } from '../savings/types'
 import type { Debt, Loan, Recurring } from '../payments/types'
 import type { Goal } from '../goals/types'
+import type { Wish } from '../wishlist/types'
 import { newId } from '../../shared/lib/id'
 
 /** Small deterministic random generator so demo data looks the same every time. */
@@ -517,6 +518,38 @@ export async function fillDemoData(db: FinanceDB, now = new Date()): Promise<voi
     } as unknown as Goal,
   ]
 
+  const wishes: Wish[] = [
+    {
+      id: newId(),
+      name: 'Навушники Razer BlackShark V2 X',
+      price: 220_000,
+      currency: 'UAH',
+      priority: 2,
+      coolingUntil: Date.now() + 20 * 3_600_000,
+      status: 'wish',
+      link: 'https://rozetka.com.ua',
+    } as Wish,
+    {
+      id: newId(),
+      name: 'Книга «Психологія грошей»',
+      price: 45_000,
+      currency: 'UAH',
+      priority: 1,
+      coolingUntil: null,
+      status: 'wish',
+    } as Wish,
+    {
+      id: newId(),
+      name: 'Друга клавіатура',
+      price: 350_000,
+      currency: 'UAH',
+      priority: 3,
+      coolingUntil: null,
+      status: 'dropped',
+      doneAt: day(-6),
+    } as Wish,
+  ]
+
   const now0 = Date.now()
   await db.transaction(
     'rw',
@@ -529,6 +562,7 @@ export async function fillDemoData(db: FinanceDB, now = new Date()): Promise<voi
       db.loans,
       db.debts,
       db.goals,
+      db.wishlist,
     ],
     async () => {
       await db.accounts.bulkAdd([card, cash, usd, jar])
@@ -539,6 +573,7 @@ export async function fillDemoData(db: FinanceDB, now = new Date()): Promise<voi
       await db.loans.bulkAdd(loans)
       await db.debts.bulkAdd(debts)
       await db.goals.bulkAdd(goals)
+      await db.wishlist.bulkAdd(wishes)
     },
   )
 }

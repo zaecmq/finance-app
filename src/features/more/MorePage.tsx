@@ -1,5 +1,6 @@
 import {
   CalendarCheck,
+  Gift,
   CalendarClock,
   CheckCircle2,
   Download,
@@ -16,6 +17,7 @@ import { setSetting, useSetting } from '../../shared/db/settings'
 import { ListRow } from '../../shared/ui/Field'
 import { DataSection } from '../backup/DataSection'
 import { SecuritySection } from '../security/SecuritySection'
+import { RemindersSection } from '../reminders/RemindersSection'
 import { RatesSection } from '../rates/RatesSection'
 import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -101,6 +103,12 @@ export function MorePage() {
               onClick={() => navigate('/payments')}
             />
             <ListRow
+              icon={navIcon(Gift)}
+              title={t('wishlist.title')}
+              subtitle={t('more.wishlistHint')}
+              onClick={() => navigate('/wishlist')}
+            />
+            <ListRow
               icon={navIcon(Shapes)}
               title={t('categories.title')}
               subtitle={t('more.categoriesHint')}
@@ -140,6 +148,8 @@ export function MorePage() {
         <RatesSection />
 
         <DataSection />
+
+        <RemindersSection />
 
         <SecuritySection />
 

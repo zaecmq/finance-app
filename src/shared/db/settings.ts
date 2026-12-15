@@ -1,3 +1,8 @@
+import {
+  DEFAULT_REMINDER_PREFS,
+  type ReminderItem,
+  type ReminderPrefs,
+} from '../../features/reminders/types'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './db'
 
@@ -16,6 +21,15 @@ export interface Settings {
   'security.pin': PinHash | null
   /** lock after this many minutes in the background / without touches (0 = right away) */
   'security.autoLockMin': number
+  /** reminders: on/off, what to remind about, the computed queue and what was already shown */
+  'reminders.enabled': boolean
+  'reminders.prefs': ReminderPrefs
+  'reminders.queue': ReminderItem[]
+  'reminders.shown': string[]
+  /** wishlist: price (UAH kopiyky) from which the 24-hour rule applies; 0 = off */
+  'wishlist.threshold': number
+  /** what an hour of my work brings (UAH kopiyky); 0 = not set */
+  'wishlist.hourRate': number
 }
 
 export interface PinHash {
@@ -33,6 +47,12 @@ export const SETTING_DEFAULTS: Settings = {
   'quick.learned': {},
   'security.pin': null,
   'security.autoLockMin': 1,
+  'reminders.enabled': false,
+  'reminders.prefs': DEFAULT_REMINDER_PREFS,
+  'reminders.queue': [],
+  'reminders.shown': [],
+  'wishlist.threshold': 100_000,
+  'wishlist.hourRate': 0,
 }
 
 export async function getSetting<K extends keyof Settings>(key: K): Promise<Settings[K]> {

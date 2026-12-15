@@ -4,6 +4,7 @@ import type { Account, Category, Tag, Transaction } from '../../shared/db/types'
 import type { Holding, NetWorthSnapshot } from '../savings/types'
 import type { Debt, Loan, Recurring } from '../payments/types'
 import type { Goal } from '../goals/types'
+import type { Wish } from '../wishlist/types'
 import { toMajor } from '../../shared/lib/money'
 
 export const BACKUP_APP = 'finance-app'
@@ -27,6 +28,8 @@ export interface Backup {
     loans?: Loan[]
     /** since schema v4 */
     goals?: Goal[]
+    /** since schema v5 */
+    wishlist?: Wish[]
   }
 }
 
@@ -43,6 +46,7 @@ export async function exportData(db: FinanceDB): Promise<Backup> {
     debts,
     loans,
     goals,
+    wishlist,
   ] = await Promise.all([
     db.accounts.toArray(),
     db.transactions.toArray(),
@@ -55,6 +59,7 @@ export async function exportData(db: FinanceDB): Promise<Backup> {
     db.debts.toArray(),
     db.loans.toArray(),
     db.goals.toArray(),
+    db.wishlist.toArray(),
   ])
   return {
     app: BACKUP_APP,
@@ -73,6 +78,7 @@ export async function exportData(db: FinanceDB): Promise<Backup> {
       debts,
       loans,
       goals,
+      wishlist,
     },
   }
 }
@@ -116,6 +122,7 @@ export async function importData(db: FinanceDB, b: Backup): Promise<void> {
     db.debts,
     db.loans,
     db.goals,
+    db.wishlist,
   ]
   await db.transaction('rw', tables, async () => {
     await Promise.all(tables.map((t) => t.clear()))
@@ -125,6 +132,7 @@ export async function importData(db: FinanceDB, b: Backup): Promise<void> {
     await db.debts.bulkPut(b.data.debts ?? [])
     await db.loans.bulkPut(b.data.loans ?? [])
     await db.goals.bulkPut(b.data.goals ?? [])
+    await db.wishlist.bulkPut(b.data.wishlist ?? [])
     await db.accounts.bulkPut(b.data.accounts)
     await db.transactions.bulkPut(b.data.transactions)
     await db.categories.bulkPut(b.data.categories)
@@ -147,6 +155,7 @@ export async function clearAll(db: FinanceDB): Promise<void> {
     db.debts,
     db.loans,
     db.goals,
+    db.wishlist,
   ]
   await db.transaction('rw', tables, async () => {
     await Promise.all(tables.map((t) => t.clear()))

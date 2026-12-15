@@ -45,6 +45,8 @@ export default defineConfig({
         // Greek/Vietnamese font files are never needed offline
         globIgnores: ['**/inter-greek*', '**/inter-vietnamese*'],
         navigateFallback: 'index.html',
+        // background reminders (periodic sync) and taps on notifications
+        importScripts: ['reminders-sw.js'],
       },
     }),
   ],
