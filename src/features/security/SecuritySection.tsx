@@ -1,7 +1,7 @@
-import { KeyRound, Lock, LockOpen } from 'lucide-react'
-import { useState } from 'react'
+import { Fingerprint, KeyRound, Lock, LockOpen } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { setSetting, useSetting } from '../../shared/db/settings'
+import { getSetting, setSetting, useSetting } from '../../shared/db/settings'
 import { Chip, Label, PrimaryButton } from '../../shared/ui/Field'
 import { GlassCard, SectionTitle } from '../../shared/ui/GlassCard'
 import { Sheet } from '../../shared/ui/Sheet'
@@ -9,7 +9,9 @@ import { toast } from '../../shared/ui/Toast'
 import { useLock } from './LockGate'
 import { PinPad } from './PinPad'
 import { hashPin, verifyPin } from './pin'
-import { rekeySecrets, setSessionPin } from './secrets'
+import { getSessionPin, rekeySecrets, setSessionPin } from './secrets'
+import { BioError, bioAvailable, disableBio, enrollBio } from './biometric'
+import { Switch } from '../../shared/ui/Switch'
 
 type Flow = 'enable' | 'change' | 'disable'
 type Step = 'current' | 'new' | 'confirm'
@@ -56,6 +58,7 @@ export function SecuritySection({ bare }: { bare?: boolean } = {}) {
                 ))}
               </div>
             </div>
+            <BioRow />
             <div className="grid grid-cols-2 gap-2">
               <PrimaryButton tone="ghost" onClick={() => setFlow('change')}>
                 <KeyRound size={18} />
@@ -119,6 +122,7 @@ function PinFlow({ flow, onClose }: { flow: Flow | null; onClose: () => void }) 
       if (!ok) return fail(t('security.wrong'))
       setSessionPin(v)
       if (flow === 'disable') {
+        await disableBio()
         await rekeySecrets(null)
         await setSetting('security.pin', null)
         toast(t('security.disabled'))
@@ -143,10 +147,12 @@ function PinFlow({ flow, onClose }: { flow: Flow | null; onClose: () => void }) 
       return fail(t('security.mismatch'))
     }
     setBusy(true)
+    const hadBio = !!(await getSetting('security.bio'))
     await rekeySecrets(v)
     await setSetting('security.pin', await hashPin(v))
+    if (hadBio) await disableBio()
     setBusy(false)
-    toast(t('security.saved'))
+    toast(hadBio ? t('bio.redo') : t('security.saved'))
     onClose()
   }
 
@@ -176,5 +182,65 @@ function PinFlow({ flow, onClose }: { flow: Flow | null; onClose: () => void }) 
         />
       </div>
     </Sheet>
+  )
+}
+
+/** "Unlock with fingerprint / Face ID" switch (only where the device can do it) */
+function BioRow() {
+  const { t } = useTranslation()
+  const bio = useSetting('security.bio')
+  const [available, setAvailable] = useState<boolean | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    let alive = true
+    void bioAvailable().then((v) => alive && setAvailable(v))
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  const toggle = async (on: boolean) => {
+    if (!on) {
+      await disableBio()
+      toast(t('bio.off'))
+      return
+    }
+    const pin = getSessionPin()
+    if (!pin) {
+      toast(t('bio.needPin'), 'error')
+      return
+    }
+    setBusy(true)
+    try {
+      await enrollBio(pin)
+      toast(t('bio.on'))
+    } catch (e) {
+      if (!(e instanceof BioError && e.kind === 'cancelled'))
+        toast(
+          e instanceof BioError && e.kind === 'noprf' ? t('bio.noprf') : t('bio.failed'),
+          'error',
+        )
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (available === null) return null
+  return (
+    <div className="flex items-center gap-3 rounded-2xl bg-surface-2/50 p-3 ring-1 ring-line">
+      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent/15 text-lavender">
+        <Fingerprint size={20} aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-medium">{t('bio.title')}</span>
+        <span className="block text-sm text-muted">
+          {available ? (bio ? t('bio.hintOn') : t('bio.hint')) : t('bio.unavailable')}
+        </span>
+      </span>
+      {available && (
+        <Switch checked={!!bio} onChange={(v) => !busy && void toggle(v)} label={t('bio.title')} />
+      )}
+    </div>
   )
 }

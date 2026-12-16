@@ -19,6 +19,9 @@ const toB64 = (buf: ArrayBuffer | Uint8Array) =>
   )
 const fromB64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
 
+/** the PIN of this session (null when locked or no PIN) — used to set up the fingerprint login */
+export const getSessionPin = () => sessionPin
+
 /** Called after the right PIN was entered (unlock, PIN change). Kept only in memory. */
 export function setSessionPin(pin: string | null) {
   sessionPin = pin

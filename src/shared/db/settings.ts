@@ -19,6 +19,8 @@ export interface Settings {
   'quick.learned': Record<string, string>
   /** PIN: PBKDF2 hash (never the PIN itself) */
   'security.pin': PinHash | null
+  /** fingerprint / Face ID: the PIN encrypted with a key the passkey gives after biometrics */
+  'security.bio': BioBox | null
   /** lock after this many minutes in the background / without touches (0 = right away) */
   'security.autoLockMin': number
   /** reminders: on/off, what to remind about, the computed queue and what was already shown */
@@ -98,6 +100,15 @@ export interface MonoClientCache {
   }[]
 }
 
+/** see features/security/biometric.ts */
+export interface BioBox {
+  credId: string
+  salt: string
+  iv: string
+  data: string
+  createdAt: number
+}
+
 export interface PinHash {
   salt: string
   hash: string
@@ -112,6 +123,7 @@ export const SETTING_DEFAULTS: Settings = {
   'backup.lastExportAt': null,
   'quick.learned': {},
   'security.pin': null,
+  'security.bio': null,
   'security.autoLockMin': 1,
   'reminders.enabled': false,
   'reminders.prefs': DEFAULT_REMINDER_PREFS,

@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Lock } from 'lucide-react'
+import { Fingerprint, Lock } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { create } from 'zustand'
@@ -13,6 +13,7 @@ import { clearAll } from '../backup/backup'
 import { PinPad } from './PinPad'
 import { verifyPin } from './pin'
 import { setSessionPin } from './secrets'
+import { BioError, disableBio, unlockWithBio } from './biometric'
 
 export const useLock = create<{ locked: boolean; lock: () => void; unlock: () => void }>((set) => ({
   locked: false,
@@ -95,6 +96,36 @@ function LockScreen({ pin, onUnlock }: { pin: PinHash; onUnlock: () => void }) {
   const [now, setNow] = useState(() => Date.now())
   const [forgot, setForgot] = useState(false)
   const [sure, setSure] = useState(false)
+  const bio = useSetting('security.bio')
+  const [bioMsg, setBioMsg] = useState('')
+  const tried = useRef(false)
+
+  const tryBio = async () => {
+    setBioMsg('')
+    try {
+      const v = await unlockWithBio()
+      if (!v) return
+      if (!(await verifyPin(v, pin))) {
+        // the PIN was changed without re-doing the fingerprint setup
+        await disableBio()
+        setBioMsg(t('bio.stale'))
+        return
+      }
+      setSessionPin(v)
+      onUnlock()
+    } catch (e) {
+      if (e instanceof BioError && e.kind === 'cancelled') return
+      setBioMsg(t('bio.failed'))
+    }
+  }
+
+  // ask for the fingerprint right away (where the browser allows it without a tap)
+  useEffect(() => {
+    if (!bio || tried.current || document.visibilityState !== 'visible') return
+    tried.current = true
+    void tryBio()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per lock screen
+  }, [bio])
 
   // countdown after too many wrong tries
   useEffect(() => {
@@ -171,6 +202,19 @@ function LockScreen({ pin, onUnlock }: { pin: PinHash; onUnlock: () => void }) {
               disabled={busy || wait > 0}
             />
           </div>
+          {bio && (
+            <div className="relative flex flex-col items-center gap-1">
+              <button
+                type="button"
+                onClick={() => void tryBio()}
+                className="flex min-h-12 items-center gap-2 rounded-full bg-accent/15 px-5 font-medium text-lavender ring-1 ring-accent/30"
+              >
+                <Fingerprint size={22} aria-hidden />
+                {t('bio.unlock')}
+              </button>
+              {bioMsg && <p className="text-xs text-expense">{bioMsg}</p>}
+            </div>
+          )}
           <button
             type="button"
             onClick={() => setForgot(true)}

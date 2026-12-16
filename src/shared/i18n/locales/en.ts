@@ -1080,6 +1080,21 @@ const en: Messages = {
     offline: 'Charts need the internet',
     hint: 'TradingView charts. In the widget you can search any symbol, change the timeframe and add indicators.',
   },
+  bio: {
+    title: 'Fingerprint / Face ID',
+    hint: 'Unlock the app with biometrics instead of the PIN',
+    hintOn: 'On. The PIN stays as a backup.',
+    unavailable: 'This device or browser cannot (e.g. Windows 10). The PIN stays.',
+    unlock: 'Unlock with fingerprint',
+    on: 'Done — next time unlock with fingerprint / Face ID',
+    off: 'Fingerprint login turned off',
+    needPin: 'Lock and unlock the app with the PIN, then try again',
+    noprf:
+      'This phone does not support secure fingerprint login for web apps (needs Chrome on Android or iOS 18.4+)',
+    failed: 'Did not work — enter the PIN',
+    stale: 'The PIN was changed — unlock with the PIN and turn fingerprint login on again',
+    redo: 'PIN changed. Turn fingerprint login on again',
+  },
   look: {
     accent: 'Colour',
     background: 'Background',
