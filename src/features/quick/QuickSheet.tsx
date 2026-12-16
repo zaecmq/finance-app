@@ -45,7 +45,7 @@ export function QuickSheet() {
   const input = useRef<HTMLTextAreaElement>(null)
 
   const listen = () =>
-    speech.start((said) => {
+    void speech.start((said) => {
       const line = prepareSpoken(said)
       setText((prev) => (prev.trim() ? `${prev.trim().replace(/[;,]$/, '')}; ${line}` : line))
     })
@@ -74,9 +74,11 @@ export function QuickSheet() {
         ? 'voice.denied'
         : speech.error === 'network'
           ? 'voice.offline'
-          : speech.error === 'no-speech'
-            ? 'voice.noSpeech'
-            : 'voice.failed'
+          : speech.error === 'offline-pack'
+            ? 'voice.offlinePack'
+            : speech.error === 'no-speech'
+              ? 'voice.noSpeech'
+              : 'voice.failed'
     toast(t(key), 'error')
   }, [speech.error, t])
 

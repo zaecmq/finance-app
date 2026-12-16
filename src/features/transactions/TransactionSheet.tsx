@@ -267,7 +267,12 @@ export function TransactionSheet() {
         setNote(r.store)
         setNoteOpen(true)
       }
-      if (r.store && !categoryId) {
+      // a known chain gives the category; otherwise guess from the name like quick input does
+      const byChain = r.categoryKey
+        ? categories.find((c) => c.builtinKey === r.categoryKey && c.kind === 'expense')?.id
+        : undefined
+      if (byChain && !categoryId) setCategoryId(byChain)
+      else if (r.store && !categoryId) {
         const guess = parseQuickLine(`${r.store} 1`, {
           accounts,
           categories,

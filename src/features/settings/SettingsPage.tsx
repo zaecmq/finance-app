@@ -17,7 +17,8 @@ import {
   ShieldCheck,
   type LucideIcon,
 } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { offlineVoiceStatus, speechSupported } from '../voice/useSpeech'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { setSetting, useSetting } from '../../shared/db/settings'
@@ -168,7 +169,12 @@ function SettingsSection({ id }: { id: SectionId }) {
   return (
     <Page title={title} back="/settings">
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
-        {id === 'appearance' && <Appearance />}
+        {id === 'appearance' && (
+          <>
+            <Appearance />
+            <VoiceOffline />
+          </>
+        )}
         {id === 'reminders' && <RemindersSection bare />}
         {id === 'security' && <SecuritySection bare />}
         {id === 'data' && (
@@ -245,6 +251,32 @@ function Appearance() {
       <Row icon={ShieldCheck} color="#94A3B8" title={t('more.glass')} hint={t('more.glassHint')}>
         <Switch checked={glass} onChange={setGlass} label={t('more.glass')} />
       </Row>
+    </GlassCard>
+  )
+}
+
+/** Can voice input work without the internet on this phone (on-device language pack)? */
+function VoiceOffline() {
+  const { t, i18n } = useTranslation()
+  const [status, setStatus] = useState<string>('checking')
+  useEffect(() => {
+    if (!speechSupported()) {
+      setStatus('none')
+      return
+    }
+    let alive = true
+    void offlineVoiceStatus(i18n.language).then((s) => alive && setStatus(s))
+    return () => {
+      alive = false
+    }
+  }, [i18n.language])
+  if (status === 'none') return null
+  return (
+    <GlassCard className="flex flex-col gap-1">
+      <p className="font-medium">{t('voice.offlineTitle')}</p>
+      <p className="text-sm text-muted">
+        {t(`voice.offline_${status}` as 'voice.offline_available')}
+      </p>
     </GlassCard>
   )
 }
