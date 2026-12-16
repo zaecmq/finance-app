@@ -99,6 +99,16 @@ body {
   font-feature-settings: 'tnum', 'cv11';
 }
 
+/* hidden sums: the digits stay in place, blurred like frosted glass */
+.money {
+  transition: filter 0.25s ease;
+}
+html.amounts-hidden .money {
+  filter: blur(0.3em);
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 /* ---------- Glass ---------- */
 .glass {
   background: var(--glass-bg);

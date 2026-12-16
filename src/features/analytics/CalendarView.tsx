@@ -15,6 +15,7 @@ import { GlassCard } from '../../shared/ui/GlassCard'
 import { usePaymentSheets } from '../payments/store'
 import { calendarMonth, type PlanItem } from './calc'
 import { compactMoney } from './chartKit'
+import { Money } from '../../shared/ui/Money'
 
 const DOT: Record<PlanItem['kind'], string> = {
   recurring: 'var(--accent-soft)',
@@ -138,7 +139,6 @@ function DayDetails({
 }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
-  const hide = usePrefs((s) => s.hideAmounts)
   const edit = useTxSheet((s) => s.edit)
   const sheets = usePaymentSheets()
   const categories = useCategories()
@@ -146,8 +146,8 @@ function DayDetails({
   const catName = useCategoryName()
   const cats = new Map(categories.map((c) => [c.id, c]))
   const accs = new Map(accounts.map((a) => [a.id, a]))
-  const m = (v: number, cur: string) =>
-    hide ? '••••' : formatMoney(v, cur, { lang, compactZeroFraction: true })
+  const fmt = (v: number, cur: string) => formatMoney(v, cur, { lang, compactZeroFraction: true })
+  const m = (...a: Parameters<typeof fmt>) => <Money>{fmt(...a)}</Money>
   const list = txs
     .filter((x) => !x.deletedAt && isSameDay(x.date, day.date))
     .sort((a, b) => b.date - a.date)

@@ -18,6 +18,7 @@ import { usePaymentSheets } from './store'
 import { everyLabel } from './labels'
 import { UpcomingList, useRelDay } from './UpcomingList'
 import { WhoOwesWhom } from './SettleSheet'
+import { Money, maskText } from '../../shared/ui/Money'
 
 type Tab = 'regular' | 'loans' | 'debts'
 
@@ -40,8 +41,9 @@ export function PaymentsPage() {
   const [now] = useState(() => Date.now())
   const [showClosed, setShowClosed] = useState(false)
 
-  const m = (v: number, cur = 'UAH') =>
-    hide ? '••••' : formatMoney(v, cur, { lang, compactZeroFraction: true })
+  const fmt = (v: number, cur = 'UAH') => formatMoney(v, cur, { lang, compactZeroFraction: true })
+  const m = (...a: Parameters<typeof fmt>) => <Money>{fmt(...a)}</Money>
+  const ms = (...a: Parameters<typeof fmt>) => maskText(hide, fmt(...a))
   const dayFmt = (ms: number) => format(ms, 'd MMM', { locale: dfLocale(lang) })
 
   const soon = useMemo(
@@ -187,7 +189,7 @@ export function PaymentsPage() {
                             : [
                                 t(`loans.kind.${l.kind}`),
                                 s.next &&
-                                  `${m(s.next.payment, l.currency)} ${rel(s.next.date, now)}`,
+                                  `${ms(s.next.payment, l.currency)} ${rel(s.next.date, now)}`,
                               ]
                                 .filter(Boolean)
                                 .join(' · ')}

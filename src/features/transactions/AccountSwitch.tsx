@@ -9,6 +9,7 @@ import { IconBadge } from '../../shared/ui/Field'
 import { Sheet } from '../../shared/ui/Sheet'
 import { totalIn } from '../accounts/balances'
 import { useRates } from '../rates/useRates'
+import { Money } from '../../shared/ui/Money'
 
 /** Sheet: "all accounts" or one account, each with its balance. Shared by Operations, Home and Analytics. */
 export function AccountPickerSheet({
@@ -30,7 +31,7 @@ export function AccountPickerSheet({
 }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
-  const { hideAmounts: hide, displayCurrency } = usePrefs()
+  const { displayCurrency } = usePrefs()
   const all = useAccounts()
   const balances = useBalances(all, useTransactions())
   const { rates } = useRates()
@@ -41,8 +42,9 @@ export function AccountPickerSheet({
     balances,
     rates,
   ).total
-  const m = (v: number, cur: string) =>
-    hide ? '••••' : formatMoney(v, cur, { lang, compactZeroFraction: true })
+  const m = (v: number, cur: string) => (
+    <Money>{formatMoney(v, cur, { lang, compactZeroFraction: true })}</Money>
+  )
 
   const pick = (id: string | undefined) => {
     haptic(5)
@@ -50,7 +52,7 @@ export function AccountPickerSheet({
     onClose()
   }
 
-  const row = (id: string | undefined, icon: ReactNode, name: string, amount: string) => {
+  const row = (id: string | undefined, icon: ReactNode, name: string, amount: ReactNode) => {
     const active = value === id
     return (
       <button
@@ -107,7 +109,7 @@ export function AccountSwitch({
 }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
-  const { hideAmounts: hide, displayCurrency } = usePrefs()
+  const { displayCurrency } = usePrefs()
   const all = useAccounts()
   const balances = useBalances(all, useTransactions())
   const { rates } = useRates()
@@ -119,8 +121,9 @@ export function AccountSwitch({
     balances,
     rates,
   ).total
-  const m = (v: number, cur: string) =>
-    hide ? '••••' : formatMoney(v, cur, { lang, compactZeroFraction: true })
+  const m = (v: number, cur: string) => (
+    <Money>{formatMoney(v, cur, { lang, compactZeroFraction: true })}</Money>
+  )
 
   return (
     <>

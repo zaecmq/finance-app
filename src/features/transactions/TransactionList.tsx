@@ -7,7 +7,6 @@ import { useCategoryName } from '../../shared/data/hooks'
 import type { Account, Category, Tag, Transaction } from '../../shared/db/types'
 import { dayHeader, dayKey } from '../../shared/lib/dates'
 import { formatMoney } from '../../shared/lib/money'
-import { usePrefs } from '../../shared/prefs/store'
 import { IconBadge } from '../../shared/ui/Field'
 import { toUAH } from '../insights/insights'
 import { useRates } from '../rates/useRates'
@@ -21,7 +20,6 @@ export interface ListContext {
 export function TransactionRow({ tx, ctx }: { tx: Transaction; ctx: ListContext }) {
   const { i18n, t } = useTranslation()
   const edit = useTxSheet((s) => s.edit)
-  const hide = usePrefs((s) => s.hideAmounts)
   const catName = useCategoryName()
   const cat = tx.categoryId ? ctx.categories.get(tx.categoryId) : undefined
   const from = ctx.accounts.get(tx.accountId)
@@ -46,12 +44,10 @@ export function TransactionRow({ tx, ctx }: { tx: Transaction; ctx: ListContext 
     .filter(Boolean)
     .join(' · ')
 
-  const amountText = hide
-    ? '••••'
-    : formatMoney(tx.type === 'expense' ? -tx.amount : tx.amount, tx.currency, {
-        lang: i18n.language,
-        signed: tx.type === 'income',
-      })
+  const amountText = formatMoney(tx.type === 'expense' ? -tx.amount : tx.amount, tx.currency, {
+    lang: i18n.language,
+    signed: tx.type === 'income',
+  })
 
   return (
     <button
@@ -76,7 +72,7 @@ export function TransactionRow({ tx, ctx }: { tx: Transaction; ctx: ListContext 
       </span>
       <span className="shrink-0 text-right">
         <span
-          className={`tabular block font-semibold ${
+          className={`tabular money block font-semibold ${
             tx.type === 'income' && !isDebt
               ? 'text-income'
               : isTransfer
@@ -86,22 +82,22 @@ export function TransactionRow({ tx, ctx }: { tx: Transaction; ctx: ListContext 
         >
           {amountText}
         </span>
-        {!hide && tx.splitShare ? (
-          <span className="tabular block text-xs text-muted">
+        {tx.splitShare ? (
+          <span className="tabular money block text-xs text-muted">
             {t('split.mine', {
               amount: formatMoney(tx.amount - tx.splitShare, tx.currency, { lang: i18n.language }),
             })}
           </span>
         ) : null}
-        {!hide && tx.cashback ? (
-          <span className="tabular block text-xs text-income">
+        {tx.cashback ? (
+          <span className="tabular money block text-xs text-income">
             {t('tx.cashbackShort', {
               amount: formatMoney(tx.cashback, tx.currency, { lang: i18n.language }),
             })}
           </span>
         ) : null}
-        {isTransfer && tx.toAmount !== undefined && to && !hide && (
-          <span className="tabular block text-xs text-muted">
+        {isTransfer && tx.toAmount !== undefined && to && (
+          <span className="tabular money block text-xs text-muted">
             → {formatMoney(tx.toAmount, to.currency, { lang: i18n.language })}
           </span>
         )}
@@ -123,7 +119,6 @@ export function TransactionList({
   dayTotals?: boolean
 }) {
   const { t, i18n } = useTranslation()
-  const hide = usePrefs((s) => s.hideAmounts)
   const { rates } = useRates()
   const [limit, setLimit] = useState(PAGE)
 
@@ -152,8 +147,8 @@ export function TransactionList({
             <h3 className="text-[13px] font-semibold text-muted first-letter:uppercase">
               {dayHeader(g.key, i18n.language, words)}
             </h3>
-            {dayTotals && g.spent > 0 && !hide && (
-              <span className="tabular text-[13px] text-muted">
+            {dayTotals && g.spent > 0 && (
+              <span className="tabular money text-[13px] text-muted">
                 −{formatMoney(g.spent, 'UAH', { lang: i18n.language, compactZeroFraction: true })}
               </span>
             )}

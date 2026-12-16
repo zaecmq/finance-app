@@ -9,6 +9,7 @@ import { upcomingPayouts } from './calc'
 import { relativeDay } from './HoldingCard'
 import { savingsTotals, useHoldingStates, useNow } from './hooks'
 import { useHoldingSheets } from './store'
+import { maskText } from '../../shared/ui/Money'
 
 /** "Live savings" block on the home screen. */
 export function SavingsHomeCard() {
@@ -79,9 +80,10 @@ export function SavingsHomeCard() {
             {totals.perSecond > 0 && (
               <p className="mt-0.5 text-sm text-muted">
                 {t('savings.perDay', {
-                  value: hide
-                    ? '••••'
-                    : formatFloat(totals.perSecond * 86_400, displayCurrency, lang, 2),
+                  value: maskText(
+                    hide,
+                    formatFloat(totals.perSecond * 86_400, displayCurrency, lang, 2),
+                  ),
                 })}
               </p>
             )}
@@ -89,16 +91,14 @@ export function SavingsHomeCard() {
               {t('home.nextPayout')}:{' '}
               {next && nextHolding ? (
                 <span className="text-text">
-                  <span className="text-income">
-                    {hide
-                      ? '••••'
-                      : formatFloat(
-                          next.amount,
-                          next.currency,
-                          lang,
-                          2,
-                          next.kind !== 'principal' && next.kind !== 'redemption',
-                        )}
+                  <span className="money text-income">
+                    {formatFloat(
+                      next.amount,
+                      next.currency,
+                      lang,
+                      2,
+                      next.kind !== 'principal' && next.kind !== 'redemption',
+                    )}
                   </span>{' '}
                   · {nextHolding.name} · {relativeDay(next.date, lang)}
                 </span>

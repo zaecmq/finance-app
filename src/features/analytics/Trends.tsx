@@ -24,6 +24,7 @@ import { GlassCard } from '../../shared/ui/GlassCard'
 import { Segmented } from '../../shared/ui/Segmented'
 import { balanceHistory, monthly, type MonthPoint } from './calc'
 import { axisProps, compactMoney, gridProps, KeyRow, money, TipBox } from './chartKit'
+import { Money, maskText } from '../../shared/ui/Money'
 
 const INCOME = 'var(--chart-income)'
 const EXPENSE = 'var(--chart-expense)'
@@ -68,7 +69,7 @@ export function MonthlyChart({
   const [table, setTable] = useState(false)
   const [active, setActive] = useState<number | null>(null)
   const data = useMemo(() => monthly(txs, rates, count, now), [txs, rates, count, now])
-  const m = (v: number) => (hide ? '••••' : money(v, lang))
+  const m = (v: number) => <Money>{money(v, lang)}</Money>
   const mon = (ms: number, long = false) =>
     format(ms, long ? 'LLLL yyyy' : 'LLL', { locale: dfLocale(lang) }).replace('.', '')
   const avg =
@@ -179,7 +180,7 @@ export function MonthlyChart({
       </div>
       <div className="flex items-center justify-between gap-2 text-sm">
         <span className="text-muted">
-          {t('analytics.avgSpend', { amount: m(Math.round(avg)) })}
+          {t('analytics.avgSpend', { amount: maskText(hide, money(Math.round(avg), lang)) })}
         </span>
         <button
           type="button"
@@ -246,7 +247,7 @@ function LineCard({
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <p className="font-semibold">{title}</p>
-          {headline && <p className="tabular text-2xl font-bold">{hide ? '••••' : headline}</p>}
+          {headline && <p className="tabular money text-2xl font-bold">{headline}</p>}
           {sub && <p className="text-sm text-muted">{sub}</p>}
         </div>
         {control && <div className="shrink-0">{control}</div>}
@@ -282,9 +283,7 @@ function LineCard({
                 if (!p) return null
                 return (
                   <TipBox title={day(p.date, true)}>
-                    <span className="tabular font-semibold">
-                      {hide ? '••••' : money(p.value, lang)}
-                    </span>
+                    <span className="tabular money font-semibold">{money(p.value, lang)}</span>
                   </TipBox>
                 )
               }}
@@ -321,6 +320,7 @@ export function BalanceChart({
   now: number
 }) {
   const { t, i18n } = useTranslation()
+  const hide = usePrefs((s) => s.hideAmounts)
   const [range, setRange] = useState<'30' | '90' | '365'>('30')
   const days = Number(range)
   const points = useMemo(
@@ -335,7 +335,7 @@ export function BalanceChart({
       points={points}
       headline={money(total, i18n.language)}
       sub={t(diff >= 0 ? 'analytics.balanceUp' : 'analytics.balanceDown', {
-        amount: money(Math.abs(diff), i18n.language),
+        amount: maskText(hide, money(Math.abs(diff), i18n.language)),
         days,
       })}
       control={
@@ -358,6 +358,7 @@ export function BalanceChart({
 /** Net worth from the daily snapshots (accounts + savings − loans and debts). */
 export function NetWorthChart() {
   const { t, i18n } = useTranslation()
+  const hide = usePrefs((s) => s.hideAmounts)
   const snaps = useLiveQuery(() => db.snapshots.orderBy('date').toArray()) ?? []
   if (snaps.length < 2) return null
   const points = snaps.map((s) => ({ date: parseISO(s.date).getTime(), value: s.netWorth }))
@@ -369,7 +370,7 @@ export function NetWorthChart() {
       points={points}
       headline={money(last, i18n.language)}
       sub={t(diff >= 0 ? 'analytics.nwUp' : 'analytics.nwDown', {
-        amount: money(Math.abs(diff), i18n.language),
+        amount: maskText(hide, money(Math.abs(diff), i18n.language)),
         date: format(points[0]!.date, 'd MMM', { locale: dfLocale(i18n.language) }),
       })}
     />

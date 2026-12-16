@@ -5,7 +5,6 @@ import { useAccountSheet } from '../../app/nav'
 import { useAccounts, useBalances, useTransactions } from '../../shared/data/hooks'
 import type { Account } from '../../shared/db/types'
 import { formatMoney } from '../../shared/lib/money'
-import { usePrefs } from '../../shared/prefs/store'
 import { GlassCard, SectionTitle } from '../../shared/ui/GlassCard'
 import { IconBadge, ListRow, PrimaryButton } from '../../shared/ui/Field'
 import { EmptyState, Page } from '../../shared/ui/Page'
@@ -13,13 +12,13 @@ import { ArchiveRestore, WalletCards } from 'lucide-react'
 import { db } from '../../shared/db/db'
 import { toast } from '../../shared/ui/Toast'
 import { SortableAccounts } from './SortableAccounts'
+import { Money } from '../../shared/ui/Money'
 
 export function AccountsPage() {
   const { t, i18n } = useTranslation()
   const accounts = useAccounts()
   const transactions = useTransactions()
   const balances = useBalances(accounts, transactions)
-  const hide = usePrefs((s) => s.hideAmounts)
   const showSheet = useAccountSheet((s) => s.show)
   const [showArchived, setShowArchived] = useState(false)
 
@@ -32,11 +31,9 @@ export function AccountsPage() {
       title={a.name}
       subtitle={`${t(`accountTypes.${a.type}`)} · ${a.currency}${a.includeInTotal ? '' : ` · ${t('accounts.notInTotal')}`}`}
       right={
-        <span className="tabular shrink-0 font-semibold">
-          {hide
-            ? '••••'
-            : formatMoney(balances.get(a.id) ?? 0, a.currency, { lang: i18n.language })}
-        </span>
+        <Money className="tabular shrink-0 font-semibold">
+          {formatMoney(balances.get(a.id) ?? 0, a.currency, { lang: i18n.language })}
+        </Money>
       }
       onClick={() => showSheet(a.id)}
       chevron={false}

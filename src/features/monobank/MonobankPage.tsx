@@ -20,7 +20,6 @@ import { toast } from '../../shared/ui/Toast'
 import { readSecret, saveSecret } from '../security/secrets'
 import { MonoError } from './api'
 import { SyncLog } from './SyncLog'
-import { Unlinked } from './Unlinked'
 import { SyncStatus, useSecondsLeft } from './SyncStatus'
 import { askNotifyPermission, loadClient, runSync, saveLinks, useMonoSync } from './sync'
 
@@ -366,8 +365,6 @@ function Connected({ client }: { client: MonoClientCache }) {
           </PrimaryButton>
         </GlassCard>
       </section>
-
-      <Unlinked />
 
       <button
         type="button"

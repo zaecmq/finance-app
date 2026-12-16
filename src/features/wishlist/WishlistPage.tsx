@@ -30,6 +30,7 @@ import { toast } from '../../shared/ui/Toast'
 import { useRates } from '../rates/useRates'
 import { avgMonthly, coolingFor, funCategoryIds, isCooling, wishCost } from './calc'
 import type { Wish } from './types'
+import { Money, maskText } from '../../shared/ui/Money'
 
 const CURRENCIES = ['UAH', 'USD', 'EUR']
 const THRESHOLDS = [0, 50_000, 100_000, 200_000, 500_000]
@@ -65,8 +66,9 @@ export function WishlistPage() {
   const [showDone, setShowDone] = useState(false)
   const [rateInput, setRateInput] = useState<string | null>(null)
 
-  const m = (v: number, cur = 'UAH') =>
-    hide ? '••••' : formatMoney(v, cur, { lang, compactZeroFraction: true })
+  const fmt = (v: number, cur = 'UAH') => formatMoney(v, cur, { lang, compactZeroFraction: true })
+  const m = (...a: Parameters<typeof fmt>) => <Money>{fmt(...a)}</Money>
+  const ms = (...a: Parameters<typeof fmt>) => maskText(hide, fmt(...a))
   const uah = (w: Pick<Wish, 'price' | 'currency'>) =>
     convert(w.price, w.currency, 'UAH', rates) ?? 0
 
@@ -123,7 +125,7 @@ export function WishlistPage() {
 
   const drop = async (w: Wish) => {
     await db.wishlist.update(w.id, { status: 'dropped', doneAt: Date.now() })
-    toast(t('wishlist.droppedToast', { amount: m(w.price, w.currency) }))
+    toast(t('wishlist.droppedToast', { amount: ms(w.price, w.currency) }))
   }
 
   const left = (until: number) => {
@@ -290,7 +292,7 @@ export function WishlistPage() {
                       active={threshold === v}
                       onClick={() => void setSetting('wishlist.threshold', v)}
                     >
-                      {v === 0 ? t('wishlist.never') : t('wishlist.from', { amount: m(v) })}
+                      {v === 0 ? t('wishlist.never') : t('wishlist.from', { amount: ms(v) })}
                     </Chip>
                   ))}
                 </div>
@@ -315,11 +317,11 @@ export function WishlistPage() {
                       const v = Math.round(incomePerMonth / HOURS_PER_MONTH)
                       void setSetting('wishlist.hourRate', v)
                       setRateInput(null)
-                      toast(t('wishlist.rateSet', { amount: m(v) }))
+                      toast(t('wishlist.rateSet', { amount: ms(v) }))
                     }}
                     className="mt-1 min-h-10 px-1 text-sm font-medium text-lavender"
                   >
-                    {t('wishlist.fromIncome', { amount: m(incomePerMonth) })}
+                    {t('wishlist.fromIncome', { amount: ms(incomePerMonth) })}
                   </button>
                 )}
               </div>

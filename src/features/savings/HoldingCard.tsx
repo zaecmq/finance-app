@@ -41,7 +41,7 @@ export function CoinBadge({ symbol, size = 44 }: { symbol: string; size?: number
 function CryptoRow({ item }: { item: HoldingWithState }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
-  const { hideAmounts: hide, displayCurrency } = usePrefs()
+  const { displayCurrency } = usePrefs()
   const open = useHoldingSheets((s) => s.details)
   const { rates } = useRates()
   const { holding: h, state: s } = item
@@ -86,10 +86,10 @@ function CryptoRow({ item }: { item: HoldingWithState }) {
         </span>
       </span>
       <span className="shrink-0 text-right">
-        <span className="tabular block font-semibold">
-          {hide ? '••••' : `${qty} ${h.symbol.toUpperCase()}`}
+        <span className="tabular money block font-semibold">
+          {`${qty} ${h.symbol.toUpperCase()}`}
         </span>
-        <span className="tabular block text-sm text-muted">{hide ? '••••' : conv(s.value)}</span>
+        <span className="tabular money block text-sm text-muted">{conv(s.value)}</span>
       </span>
     </button>
   )

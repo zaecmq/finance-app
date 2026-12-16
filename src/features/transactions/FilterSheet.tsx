@@ -223,7 +223,7 @@ export function FilterSheet({
           <PrimaryButton
             tone="ghost"
             onClick={() => {
-              onApply({ text: value.text })
+              onApply({ text: value.text, accountId: value.accountId })
               onClose()
             }}
           >

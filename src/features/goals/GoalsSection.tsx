@@ -19,6 +19,7 @@ import { useRates } from '../rates/useRates'
 import { valueIn, type HoldingWithState } from '../savings/hooks'
 import { avgMonthlySpending, goalProgress } from './calc'
 import type { Goal, GoalKind } from './types'
+import { Money, maskText } from '../../shared/ui/Money'
 
 const CURRENCIES = ['UAH', 'USD', 'EUR']
 const ICONS = ['target', 'plane', 'car', 'house', 'laptop', 'smartphone', 'gift', 'graduation-cap']
@@ -75,8 +76,9 @@ export function GoalsSection({ items }: { items: HoldingWithState[] }) {
   const savedFor = useSavedFor(items)
   const monthly = useMonthlySpend()
   const [form, setForm] = useState<{ id: string | null; kind: GoalKind } | null>(null)
-  const m = (v: number, cur: string) =>
-    hide ? '••••' : formatMoney(v, cur, { lang, compactZeroFraction: true })
+  const fmt = (v: number, cur: string) => formatMoney(v, cur, { lang, compactZeroFraction: true })
+  const m = (...a: Parameters<typeof fmt>) => <Money>{fmt(...a)}</Money>
+  const ms = (...a: Parameters<typeof fmt>) => maskText(hide, fmt(...a))
   const hasFund = goals.some((g) => g.kind === 'emergency')
 
   return (
@@ -113,10 +115,10 @@ export function GoalsSection({ items }: { items: HoldingWithState[] }) {
                         ? t('goals.reached')
                         : g.deadline && p.perMonth !== undefined
                           ? t('goals.perMonth', {
-                              amount: m(p.perMonth, g.currency),
+                              amount: ms(p.perMonth, g.currency),
                               date: format(g.deadline, 'd MMM yyyy', { locale: dfLocale(lang) }),
                             })
-                          : t('goals.left', { amount: m(p.left, g.currency) })}
+                          : t('goals.left', { amount: ms(p.left, g.currency) })}
                   </span>
                 </span>
                 <span className="tabular shrink-0 text-right text-sm font-bold">
@@ -178,6 +180,7 @@ function GoalForm({
   items: HoldingWithState[]
   monthly: (currency: string) => number
 }) {
+  const hideForm = usePrefs((s) => s.hideAmounts)
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const accounts = useAccounts().filter((a) => !a.archived)
@@ -347,11 +350,17 @@ function GoalForm({
                 <span className="min-w-0 flex-1 text-sm text-muted">
                   {spend > 0
                     ? t('goals.fundTarget', {
-                        avg: formatMoney(spend, currency, { lang, compactZeroFraction: true }),
-                        total: formatMoney(fundTarget(spend, months), currency, {
-                          lang,
-                          compactZeroFraction: true,
-                        }),
+                        avg: maskText(
+                          hideForm,
+                          formatMoney(spend, currency, { lang, compactZeroFraction: true }),
+                        ),
+                        total: maskText(
+                          hideForm,
+                          formatMoney(fundTarget(spend, months), currency, {
+                            lang,
+                            compactZeroFraction: true,
+                          }),
+                        ),
                       })
                     : t('goals.noSpending')}
                 </span>

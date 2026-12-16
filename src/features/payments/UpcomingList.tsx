@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next'
 import { db } from '../../shared/db/db'
 import { haptic } from '../../shared/lib/haptic'
 import { formatMoney } from '../../shared/lib/money'
-import { usePrefs } from '../../shared/prefs/store'
 import { IconBadge } from '../../shared/ui/Field'
 import { toast } from '../../shared/ui/Toast'
 import { useRates } from '../rates/useRates'
@@ -25,7 +24,6 @@ export function useRelDay() {
 /** Rows of things to pay soon, each with a one-tap action. */
 export function UpcomingList({ items, now }: { items: UpcomingItem[]; now: number }) {
   const { t, i18n } = useTranslation()
-  const hide = usePrefs((s) => s.hideAmounts)
   const { rates } = useRates()
   const rel = useRelDay()
   const sheets = usePaymentSheets()
@@ -35,9 +33,10 @@ export function UpcomingList({ items, now }: { items: UpcomingItem[]; now: numbe
     <div className="flex flex-col gap-1">
       {items.map((u) => {
         const overdue = u.date < today
-        const money = hide
-          ? '••••'
-          : formatMoney(u.amount, u.currency, { lang: i18n.language, compactZeroFraction: true })
+        const money = formatMoney(u.amount, u.currency, {
+          lang: i18n.language,
+          compactZeroFraction: true,
+        })
         let icon = <IconBadge icon={Landmark} color="#64748B" size={42} />
         let title = ''
         let sub = ''
@@ -106,7 +105,9 @@ export function UpcomingList({ items, now }: { items: UpcomingItem[]; now: numbe
                   {[rel(u.date, now), sub].filter(Boolean).join(' · ')}
                 </span>
               </span>
-              <span className={`tabular shrink-0 font-semibold ${income ? 'text-income' : ''}`}>
+              <span
+                className={`tabular money shrink-0 font-semibold ${income ? 'text-income' : ''}`}
+              >
                 {money}
               </span>
             </button>

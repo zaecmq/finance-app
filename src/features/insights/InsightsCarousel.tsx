@@ -19,9 +19,9 @@ import { useSetting } from '../../shared/db/settings'
 import { dfLocale } from '../../shared/lib/dates'
 import { formatMoney } from '../../shared/lib/money'
 import { periodContaining } from '../../shared/lib/period'
-import { usePrefs } from '../../shared/prefs/store'
 import { useRates } from '../rates/useRates'
 import { computeInsights } from './insights'
+import { Money } from '../../shared/ui/Money'
 
 /** Small tile in the 2-column grid. */
 function Tile({
@@ -76,7 +76,6 @@ export function InsightsCarousel({ accountId }: { accountId?: string } = {}) {
   const catName = useCategoryName()
   const { rates } = useRates()
   const startDay = useSetting('period.startDay')
-  const hide = usePrefs((s) => s.hideAmounts)
   const editTx = useTxSheet((s) => s.edit)
 
   // "now" is fixed when the screen opens; that's precise enough for monthly stats
@@ -88,8 +87,8 @@ export function InsightsCarousel({ accountId }: { accountId?: string } = {}) {
   )
   const cats = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
 
-  const m = (v: number) =>
-    hide ? '••••' : formatMoney(v, 'UAH', { lang, compactZeroFraction: true })
+  const fmt = (v: number) => formatMoney(v, 'UAH', { lang, compactZeroFraction: true })
+  const m = (...a: Parameters<typeof fmt>) => <Money>{fmt(...a)}</Money>
   const periodLink = `/transactions?type=expense&from=${period.start.getTime()}&to=${period.end.getTime()}${accountId ? `&account=${accountId}` : ''}`
 
   if (r.count === 0) {

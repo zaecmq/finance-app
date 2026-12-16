@@ -17,6 +17,7 @@ import { bondLots } from './calc'
 import { cryptoLots, withBondLots, withCryptoLots } from './stack'
 import { useHoldingSheets } from './store'
 import type { Holding } from './types'
+import { Money } from '../../shared/ui/Money'
 
 function Stat({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -45,7 +46,7 @@ export function HoldingDetails() {
     )
   const { holding: h, state: s } = item
   const cur = h.kind === 'crypto' ? 'USD' : h.currency
-  const m = (v: number, signed = false) => (hide ? '••••' : formatFloat(v, cur, lang, 2, signed))
+  const m = (v: number, signed = false) => <Money>{formatFloat(v, cur, lang, 2, signed)}</Money>
   const date = (ms: number) => format(ms, 'd MMM yyyy', { locale: dfLocale(lang) })
 
   const upcoming = s.events.filter((e) => e.date > now).slice(0, 24)
@@ -114,9 +115,13 @@ export function HoldingDetails() {
                 </Stat>
                 <Stat label={t('savings.d.pnl')}>
                   <span className={(s.pnl ?? 0) >= 0 ? 'text-income' : 'text-expense'}>
-                    {s.pnl !== undefined
-                      ? `${m(s.pnl, true)} · ${((s.pnlPct ?? 0) * 100).toFixed(1)}%`
-                      : '—'}
+                    {s.pnl !== undefined ? (
+                      <>
+                        {m(s.pnl, true)} · {((s.pnlPct ?? 0) * 100).toFixed(1)}%
+                      </>
+                    ) : (
+                      '—'
+                    )}
                   </span>
                 </Stat>
               </>
@@ -280,7 +285,7 @@ export function HoldingDetails() {
                     >
                       <span className="tabular min-w-0 flex-1 truncate text-sm">{r.left}</span>
                       <span className="tabular shrink-0 text-sm font-semibold">
-                        {hide ? '••••' : r.right}
+                        <Money>{r.right}</Money>
                       </span>
                       {r.onDelete && (
                         <button

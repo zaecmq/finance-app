@@ -43,6 +43,7 @@ import { useRates } from '../rates/useRates'
 import { SyncStatus } from '../monobank/SyncStatus'
 import { AccountPickerSheet } from '../transactions/AccountSwitch'
 import { TransactionRow } from '../transactions/TransactionList'
+import { Money, maskText } from '../../shared/ui/Money'
 
 const seeAll = 'text-sm font-medium text-lavender'
 
@@ -87,8 +88,9 @@ export function HomePage() {
     selected && selected.currency !== displayCurrency
       ? convert(selBalance, selected.currency, displayCurrency, rates)
       : null
-  const money = (minor: number, cur: string = displayCurrency) =>
-    hideAmounts ? '••••' : formatMoney(minor, cur, { lang, compactZeroFraction: true })
+  const fmt = (minor: number, cur: string = displayCurrency) =>
+    formatMoney(minor, cur, { lang, compactZeroFraction: true })
+  const money = (minor: number, cur?: string) => <Money>{fmt(minor, cur)}</Money>
 
   const ctx = useMemo(
     () => ({
@@ -147,7 +149,9 @@ export function HomePage() {
           </motion.button>
           {selected && selConverted !== null && (
             <p className="tabular mt-2 text-sm text-muted">
-              {t('home.onAccount', { amount: money(selBalance, selected.currency) })}
+              {t('home.onAccount', {
+                amount: maskText(hideAmounts, fmt(selBalance, selected.currency)),
+              })}
             </p>
           )}
           {!selected && missing.length > 0 && (

@@ -12,6 +12,7 @@ import { useRates } from '../rates/useRates'
 import { settleUp, whoOwesWhom, type PersonBalance } from './actions'
 import { AccountChips } from './Pickers'
 import type { Debt } from './types'
+import { maskText } from '../../shared/ui/Money'
 
 /** "Хто кому винен": net balance with each person + "Розрахувались". */
 export function WhoOwesWhom({ debts }: { debts: Debt[] }) {
@@ -20,8 +21,9 @@ export function WhoOwesWhom({ debts }: { debts: Debt[] }) {
   const rows = whoOwesWhom(debts)
   const [row, setRow] = useState<PersonBalance | null>(null)
   if (!rows.length) return null
-  const m = (v: number, cur: string) =>
-    hide ? '••••' : formatMoney(v, cur, { lang: i18n.language, compactZeroFraction: true })
+  const fmt = (v: number, cur: string) =>
+    formatMoney(v, cur, { lang: i18n.language, compactZeroFraction: true })
+  const ms = (...a: Parameters<typeof fmt>) => maskText(hide, fmt(...a))
   return (
     <section>
       <SectionTitle>{t('split.whoOwes')}</SectionTitle>
@@ -40,8 +42,8 @@ export function WhoOwesWhom({ debts }: { debts: Debt[] }) {
                 {r.net === 0
                   ? t('split.even')
                   : r.net > 0
-                    ? t('split.owesYou', { amount: m(r.net, r.currency) })
-                    : t('split.youOwe', { amount: m(-r.net, r.currency) })}
+                    ? t('split.owesYou', { amount: ms(r.net, r.currency) })
+                    : t('split.youOwe', { amount: ms(-r.net, r.currency) })}
               </span>
             </span>
             <button
@@ -72,7 +74,7 @@ function SettleSheet({ row, onClose }: { row: PersonBalance | null; onClose: () 
     <Sheet open={!!row} onClose={onClose} title={t('split.settleTitle', { person: row.person })}>
       <div className="flex flex-col gap-4">
         <p
-          className={`tabular text-center text-3xl font-bold ${row.net >= 0 ? 'text-income' : 'text-expense'}`}
+          className={`tabular money text-center text-3xl font-bold ${row.net >= 0 ? 'text-income' : 'text-expense'}`}
         >
           {row.net >= 0 ? '+' : '−'}
           {money(row.net)}

@@ -22,6 +22,7 @@ import { CoinBadge, HoldingCard, KIND_META, relativeDay } from './HoldingCard'
 import { savingsTotals, useHoldingStates, useNow, valueIn } from './hooks'
 import { useHoldingSheets } from './store'
 import type { HoldingKind } from './types'
+import { Money, maskText } from '../../shared/ui/Money'
 
 const ORDER: HoldingKind[] = ['deposit', 'bond', 'earn', 'crypto']
 
@@ -67,8 +68,11 @@ export function SavingsPage() {
     return [...groups.entries()]
   }, [active, now])
 
-  const m = (v: number, cur: string = displayCurrency, signed = false) =>
-    hide ? '••••' : formatFloat(v, cur, lang, 2, signed)
+  const fmt = (v: number, cur: string = displayCurrency, signed = false) =>
+    formatFloat(v, cur, lang, 2, signed)
+  const m = (v: number, cur: string = displayCurrency, signed = false) => (
+    <Money>{fmt(v, cur, signed)}</Money>
+  )
 
   return (
     <Page
@@ -109,7 +113,7 @@ export function SavingsPage() {
                     <span className="absolute inline-flex size-full animate-ping rounded-full bg-income opacity-60 motion-reduce:hidden" />
                     <span className="relative inline-flex size-2 rounded-full bg-income" />
                   </span>
-                  {t('savings.perDay', { value: m(totals.perSecond * 86_400) })}
+                  {t('savings.perDay', { value: maskText(hide, fmt(totals.perSecond * 86_400)) })}
                 </p>
               )}
             </div>
@@ -145,7 +149,9 @@ export function SavingsPage() {
               />
               {debtNet !== 0 && (
                 <p className="text-xs text-muted">
-                  {t('savings.withDebts', { value: m(debtNet, displayCurrency, true) })}
+                  {t('savings.withDebts', {
+                    value: maskText(hide, fmt(debtNet, displayCurrency, true)),
+                  })}
                 </p>
               )}
             </div>

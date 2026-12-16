@@ -11,7 +11,6 @@ import {
   useTransactions,
 } from '../../shared/data/hooks'
 import { formatMoney } from '../../shared/lib/money'
-import { usePrefs } from '../../shared/prefs/store'
 import { GlassCard } from '../../shared/ui/GlassCard'
 import { EmptyState, Page } from '../../shared/ui/Page'
 import { toUAH } from '../insights/insights'
@@ -20,6 +19,7 @@ import { AccountSwitch } from './AccountSwitch'
 import { FilterSheet } from './FilterSheet'
 import { activeFilterCount, filterTransactions, type TxFilter } from './filters'
 import { TransactionList } from './TransactionList'
+import { Money } from '../../shared/ui/Money'
 
 export function TransactionsPage() {
   const { t, i18n } = useTranslation()
@@ -30,7 +30,6 @@ export function TransactionsPage() {
   const txs = useTransactions()
   const catName = useCategoryName()
   const { rates } = useRates()
-  const hide = usePrefs((s) => s.hideAmounts)
   const [filterOpen, setFilterOpen] = useState(false)
 
   // filters live in the URL (?account=…) so "back" and links from the home screen work
@@ -91,8 +90,9 @@ export function TransactionsPage() {
 
   // the account has its own switch at the top, so it isn't counted as a filter here
   const count = activeFilterCount({ ...filter, accountId: undefined })
-  const money = (v: number) =>
-    hide ? '••••' : formatMoney(v, 'UAH', { lang: i18n.language, compactZeroFraction: true })
+  const money = (v: number) => (
+    <Money>{formatMoney(v, 'UAH', { lang: i18n.language, compactZeroFraction: true })}</Money>
+  )
 
   return (
     <Page

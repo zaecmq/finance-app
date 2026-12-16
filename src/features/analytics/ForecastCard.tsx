@@ -4,13 +4,16 @@ import { usePrefs } from '../../shared/prefs/store'
 import { GlassCard } from '../../shared/ui/GlassCard'
 import type { Forecast } from './calc'
 import { money } from './chartKit'
+import { Money, maskText } from '../../shared/ui/Money'
 
 /** "Скільки буде на кінець місяця" with the breakdown of how it is counted. */
 export function ForecastCard({ f }: { f: Forecast }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const hide = usePrefs((s) => s.hideAmounts)
-  const m = (v: number) => (hide ? '••••' : money(v, lang))
+  const fmt = (v: number) => money(v, lang)
+  const m = (...a: Parameters<typeof fmt>) => <Money>{fmt(...a)}</Money>
+  const ms = (...a: Parameters<typeof fmt>) => maskText(hide, fmt(...a))
   const down = f.result < f.now
   const rows: { label: string; value: number; sign: '+' | '−' | '' }[] = [
     { label: t('analytics.forecast.now'), value: f.now, sign: '' },
@@ -21,7 +24,7 @@ export function ForecastCard({ f }: { f: Forecast }) {
       ? [{ label: t('analytics.forecast.loans'), value: f.loans, sign: '−' as const }]
       : []),
     {
-      label: t('analytics.forecast.everyday', { perDay: m(f.perDay), days: f.daysLeft }),
+      label: t('analytics.forecast.everyday', { perDay: ms(f.perDay), days: f.daysLeft }),
       value: f.everyday,
       sign: '−',
     },

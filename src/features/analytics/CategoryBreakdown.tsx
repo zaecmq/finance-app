@@ -5,12 +5,12 @@ import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
 import { useCategories, useCategoryName } from '../../shared/data/hooks'
 import type { Transaction } from '../../shared/db/types'
 import type { RatesToUAH } from '../../shared/lib/rates'
-import { usePrefs } from '../../shared/prefs/store'
 import { IconBadge } from '../../shared/ui/Field'
 import { GlassCard } from '../../shared/ui/GlassCard'
 import { Segmented } from '../../shared/ui/Segmented'
 import { byCategory, foldSlices, type CategorySlice } from './calc'
 import { KeyRow, money, TipBox } from './chartKit'
+import { Money } from '../../shared/ui/Money'
 
 const REST_COLOR = '#6b6488'
 const NONE_COLOR = '#94A3B8'
@@ -32,7 +32,6 @@ export function CategoryBreakdown({
 }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
-  const hide = usePrefs((s) => s.hideAmounts)
   const navigate = useNavigate()
   const categories = useCategories()
   const catName = useCategoryName()
@@ -44,7 +43,8 @@ export function CategoryBreakdown({
     [txs, categories, rates, from, to, kind],
   )
   const ring = foldSlices(slices, 6)
-  const m = (v: number) => (hide ? '••••' : money(v, lang))
+  const fmt = (v: number) => money(v, lang)
+  const m = (...a: Parameters<typeof fmt>) => <Money>{fmt(...a)}</Money>
   const pct = (s: number) =>
     `${(s * 100).toLocaleString(lang, { maximumFractionDigits: s < 0.1 ? 1 : 0 })}%`
   const meta = (s: CategorySlice) => {
