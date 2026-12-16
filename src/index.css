@@ -153,16 +153,116 @@ body {
   background: var(--surface-2);
 }
 
-/* Soft purple light spots behind the glass */
+/* ---------- Accent colour picked in Settings → Appearance ----------
+   The default violet uses the tuned colours above; another accent sets --accent-base
+   (and --accent-2, its partner) on <html> and the shades are derived from it. */
+:root {
+  --accent-2: #ec4899;
+}
+[data-accent='custom'][data-theme='dark'],
+[data-theme='dark'][data-accent='custom'] {
+  --accent: var(--accent-base);
+  --accent-soft: color-mix(in oklab, var(--accent-base) 72%, white);
+  --lavender: color-mix(in oklab, var(--accent-base) 48%, white);
+  --glow-1: color-mix(in oklab, var(--accent-base) 24%, transparent);
+  --glow-2: color-mix(in oklab, var(--accent-2) 14%, transparent);
+  --glow-3: color-mix(in oklab, var(--accent-base) 10%, transparent);
+}
+[data-theme='light'][data-accent='custom'] {
+  --accent: color-mix(in oklab, var(--accent-base) 88%, black);
+  --accent-soft: var(--accent-base);
+  --lavender: color-mix(in oklab, var(--accent-base) 72%, black);
+  --glow-1: color-mix(in oklab, var(--accent-base) 40%, transparent);
+  --glow-2: color-mix(in oklab, var(--accent-2) 26%, transparent);
+  --glow-3: color-mix(in oklab, var(--accent-base) 16%, transparent);
+}
+
+/* gradient accent: buttons and bars blend the accent into its partner */
+[data-grad='on'] .bg-accent {
+  background-image: linear-gradient(135deg, var(--accent), var(--accent-2));
+}
+
+/* Soft light spots behind the glass (background "glow", the default) */
 .glow-backdrop {
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
+  overflow: hidden;
   background:
     radial-gradient(38rem 30rem at 12% -8%, var(--glow-1), transparent 65%),
     radial-gradient(30rem 26rem at 105% 22%, var(--glow-2), transparent 65%),
     radial-gradient(34rem 30rem at 40% 115%, var(--glow-3), transparent 65%);
+}
+
+/* background "plain": one flat colour */
+[data-bg='plain'] .glow-backdrop {
+  display: none;
+}
+
+/* background "flow": the light spots drift slowly and shift hue (only transforms → cheap) */
+[data-bg='flow'] .glow-backdrop {
+  background: none;
+}
+[data-bg='flow'] .glow-backdrop::before,
+[data-bg='flow'] .glow-backdrop::after {
+  content: '';
+  position: absolute;
+  width: 140vmax;
+  height: 140vmax;
+  border-radius: 50%;
+  will-change: transform;
+}
+[data-bg='flow'] .glow-backdrop::before {
+  left: -60vmax;
+  top: -70vmax;
+  background: radial-gradient(closest-side, var(--glow-1), transparent 70%);
+  animation: flow-a 26s ease-in-out infinite alternate;
+}
+[data-bg='flow'] .glow-backdrop::after {
+  right: -70vmax;
+  bottom: -75vmax;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in oklab, var(--accent-2) 30%, transparent),
+    transparent 70%
+  );
+  animation: flow-b 32s ease-in-out infinite alternate;
+}
+[data-theme='light'][data-bg='flow'] .glow-backdrop::after {
+  background: radial-gradient(
+    closest-side,
+    color-mix(in oklab, var(--accent-2) 38%, transparent),
+    transparent 70%
+  );
+}
+@keyframes flow-a {
+  0% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(30vw, 25vh) scale(1.15);
+  }
+  100% {
+    transform: translate(10vw, 55vh) scale(0.9);
+  }
+}
+@keyframes flow-b {
+  0% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(-35vw, -30vh) scale(1.2);
+  }
+  100% {
+    transform: translate(-10vw, -60vh) scale(0.95);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-bg='flow'] .glow-backdrop::before,
+  [data-bg='flow'] .glow-backdrop::after {
+    animation: none;
+  }
 }
 
 .pb-safe {

@@ -1080,6 +1080,34 @@ const en: Messages = {
     offline: 'Charts need the internet',
     hint: 'TradingView charts. In the widget you can search any symbol, change the timeframe and add indicators.',
   },
+  look: {
+    accent: 'Colour',
+    background: 'Background',
+    bg: {
+      glow: 'Glow',
+      flow: 'Flow',
+      plain: 'Plain',
+    },
+    bgHint: {
+      glow: 'Soft light spots behind the glass.',
+      flow: 'The light spots drift slowly. With “reduce motion” on, they stay still.',
+      plain: 'A flat background without spots — simplest and lightest.',
+    },
+    gradient: 'Gradient',
+    gradientHint: 'Buttons and progress bars blend two colours',
+    previewButton: 'Button',
+    previewChip: 'Selected',
+    c: {
+      violet: 'Violet',
+      blue: 'Blue',
+      teal: 'Teal',
+      green: 'Green',
+      pink: 'Pink',
+      orange: 'Orange',
+      red: 'Red',
+      custom: 'Custom colour',
+    },
+  },
   assistant: {
     locked:
       'The AI key is protected by your PIN, but the app has not been unlocked with it yet. Lock and unlock the app with the PIN (or reconnect the key in AI settings).',

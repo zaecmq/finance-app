@@ -16,7 +16,16 @@
         var t = p.theme || 'dark'
         if (t === 'system') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
         document.documentElement.dataset.theme = t
-        if (p.glass === false) document.documentElement.dataset.glass = 'off'
+        var d = document.documentElement
+        if (p.glass === false) d.dataset.glass = 'off'
+        if (p.accent && p.accent !== 'violet' && p.accentBase) {
+          d.dataset.accent = 'custom'
+          d.style.setProperty('--accent-base', p.accentBase)
+          if (p.accentContrast) d.style.setProperty('--accent-contrast', p.accentContrast)
+        }
+        if (p.accentSecond) d.style.setProperty('--accent-2', p.accentSecond)
+        if (p.background) d.dataset.bg = p.background
+        if (p.gradient) d.dataset.grad = 'on'
       } catch (e) {}
     </script>
   </head>

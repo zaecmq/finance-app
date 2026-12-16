@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import i18n from '../i18n'
 import { usePrefs } from './store'
+import { applyLook } from './palette'
 
 const THEME_COLORS = { dark: '#07050D', light: '#F6F4FB' } as const
 
@@ -9,6 +10,14 @@ export function useApplyPrefs(): void {
   const theme = usePrefs((s) => s.theme)
   const glass = usePrefs((s) => s.glass)
   const language = usePrefs((s) => s.language)
+  const accent = usePrefs((s) => s.accent)
+  const customAccent = usePrefs((s) => s.customAccent)
+  const background = usePrefs((s) => s.background)
+  const gradient = usePrefs((s) => s.gradient)
+
+  useEffect(() => {
+    applyLook({ accent, customAccent, background, gradient })
+  }, [accent, customAccent, background, gradient])
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: light)')

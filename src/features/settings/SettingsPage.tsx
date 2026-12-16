@@ -22,6 +22,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { offlineVoiceStatus, speechSupported } from '../voice/useSpeech'
 import { AiSection } from '../ai/AiSection'
 import { useTranslation } from 'react-i18next'
+import { LookSection } from './LookSection'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { setSetting, useSetting } from '../../shared/db/settings'
 import { APP_PHASE, APP_VERSION } from '../../shared/config'
@@ -246,6 +247,7 @@ function Appearance() {
           { value: 'system', label: t('more.themeSystem') },
         ]}
       />
+      <LookSection />
       <div className="h-px bg-line" />
       <Row icon={Languages} color="#38BDF8" title={t('more.language')} />
       <Segmented<Language>

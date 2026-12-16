@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { DISPLAY_CURRENCIES } from '../lib/money'
+import { accentColors, contrastOn, type AccentId, type BackgroundMode } from './palette'
 
 export type ThemeMode = 'dark' | 'light' | 'system'
 export type Language = 'uk' | 'en' | 'ru'
@@ -14,6 +15,16 @@ interface PrefsState {
   theme: ThemeMode
   language: Language
   glass: boolean
+  /** accent colour: a preset or 'custom' (customAccent) */
+  accent: AccentId
+  customAccent: string
+  /** derived from the accent, kept so index.html can paint it before the app loads */
+  accentBase: string
+  accentSecond: string
+  accentContrast: string
+  background: BackgroundMode
+  /** buttons and bars as a two-colour gradient */
+  gradient: boolean
   hideAmounts: boolean
   /** currency of totals; one of displayCurrencies */
   displayCurrency: string
@@ -26,6 +37,9 @@ interface PrefsState {
   setTheme: (t: ThemeMode) => void
   setLanguage: (l: Language) => void
   setGlass: (g: boolean) => void
+  setAccent: (a: AccentId, custom?: string) => void
+  setBackground: (b: BackgroundMode) => void
+  setGradient: (g: boolean) => void
   toggleHideAmounts: () => void
   setDisplayCurrency: (c: string) => void
   setDisplayCurrencies: (list: string[]) => void
@@ -39,12 +53,33 @@ export const usePrefs = create<PrefsState>()(
       theme: 'dark',
       language: 'uk',
       glass: true,
+      accent: 'violet',
+      customAccent: '#10b981',
+      accentBase: '#8b5cf6',
+      accentSecond: '#ec4899',
+      accentContrast: '#ffffff',
+      background: 'glow',
+      gradient: false,
       hideAmounts: false,
       displayCurrency: 'UAH',
       displayCurrencies: [...DISPLAY_CURRENCIES],
       setTheme: (theme) => set({ theme }),
       setLanguage: (language) => set({ language }),
       setGlass: (glass) => set({ glass }),
+      setAccent: (accent, custom) =>
+        set((s) => {
+          const customAccent = custom ?? s.customAccent
+          const { base, second } = accentColors(accent, customAccent)
+          return {
+            accent,
+            customAccent,
+            accentBase: base,
+            accentSecond: second,
+            accentContrast: contrastOn(base),
+          }
+        }),
+      setBackground: (background) => set({ background }),
+      setGradient: (gradient) => set({ gradient }),
       toggleHideAmounts: () => set((s) => ({ hideAmounts: !s.hideAmounts })),
       setDisplayCurrency: (displayCurrency) => set({ displayCurrency }),
       setDisplayCurrencies: (displayCurrencies) =>
