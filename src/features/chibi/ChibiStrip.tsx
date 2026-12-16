@@ -272,9 +272,11 @@ export function ChibiStrip() {
     s.press = null
     haptic(8)
     const now = Date.now()
-    if (now - s.lastTap < 350) {
+    if (now - s.lastTap < 400) {
       s.lastTap = 0
-      showAssistant()
+      // a moment later: the click that follows this tap must not land on the chat's
+      // backdrop that appears under the finger (it would close the chat at once)
+      window.setTimeout(showAssistant, 300)
       return
     }
     s.lastTap = now
@@ -308,6 +310,7 @@ export function ChibiStrip() {
         onPointerUp={onUp}
         onPointerCancel={onCancel}
         onContextMenu={(e) => e.preventDefault()}
+        onClick={(e) => e.preventDefault()}
         className="absolute bottom-0 left-0 cursor-grab touch-none select-none"
         style={{ width: SW, height: SH + 16, WebkitTouchCallout: 'none' }}
       />
