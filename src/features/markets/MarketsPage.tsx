@@ -81,7 +81,8 @@ export function MarketsPage() {
     script.innerHTML = JSON.stringify({
       autosize: true,
       symbol,
-      interval: '60',
+      // hryvnia pairs have few hourly trades — daily candles read better
+      interval: symbol.startsWith('FX_IDC:') ? 'D' : '60',
       timezone: 'Europe/Kyiv',
       theme: resolved,
       style: '1',
