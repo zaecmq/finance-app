@@ -1,4 +1,11 @@
-import { CheckCircle2, ChevronRight, ExternalLink, KeyRound, Trash2 } from 'lucide-react'
+import {
+  CheckCircle2,
+  ChevronRight,
+  ExternalLink,
+  KeyRound,
+  Stethoscope,
+  Trash2,
+} from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -8,8 +15,9 @@ import { PrimaryButton, TextField } from '../../shared/ui/Field'
 import { GlassCard } from '../../shared/ui/GlassCard'
 import { Switch } from '../../shared/ui/Switch'
 import { toast } from '../../shared/ui/Toast'
-import { readSecret, saveSecret } from '../security/secrets'
-import { AiError, listModels, pickModel, type ModelInfo } from './gemini'
+import { hasSecret, readSecret, saveSecret } from '../security/secrets'
+import { rememberError } from '../assistant/ask'
+import { AiError, askJson, listModels, pickModel, type ModelInfo } from './gemini'
 
 /** the i18n key for an AI error */
 export const aiErrorKey = (e: unknown) =>
@@ -59,6 +67,41 @@ export function AiSection() {
       toast(t('ai.connected'))
     } catch (e) {
       toast(t(aiErrorKey(e)), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const [lastError, setLastError] = useState(() => {
+    try {
+      return localStorage.getItem('ai.lastError')
+    } catch {
+      return null
+    }
+  })
+
+  /** a tiny real question to the chosen model — shows what exactly is wrong */
+  const check = async () => {
+    setBusy(true)
+    try {
+      const k = await readSecret('ai.gemini')
+      if (!k) throw new Error((await hasSecret('ai.gemini')) ? 'key locked by PIN' : 'no key')
+      await askJson<{ ok?: boolean }>({
+        key: k,
+        model: model ?? '',
+        system: 'Answer with JSON {"ok": true}.',
+        history: [{ role: 'user', text: 'ping' }],
+      })
+      localStorage.removeItem('ai.lastError')
+      setLastError(null)
+      toast(t('ai.checkOk'))
+    } catch (e) {
+      rememberError(e)
+      setLastError(localStorage.getItem('ai.lastError'))
+      toast(
+        e instanceof Error && /locked/.test(e.message) ? t('assistant.locked') : t(aiErrorKey(e)),
+        'error',
+      )
     } finally {
       setBusy(false)
     }
@@ -127,14 +170,30 @@ export function AiSection() {
                 ))}
               </select>
             </label>
-            <button
-              type="button"
-              onClick={() => void disconnect()}
-              className="flex min-h-11 items-center gap-2 self-start text-sm font-medium text-expense"
-            >
-              <Trash2 size={16} aria-hidden />
-              {t('ai.disconnect')}
-            </button>
+            <div className="flex flex-wrap items-center gap-x-5">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void check()}
+                className="flex min-h-11 items-center gap-2 text-sm font-medium text-lavender disabled:opacity-50"
+              >
+                <Stethoscope size={16} aria-hidden />
+                {busy ? t('ai.checking') : t('ai.check')}
+              </button>
+              <button
+                type="button"
+                onClick={() => void disconnect()}
+                className="flex min-h-11 items-center gap-2 text-sm font-medium text-expense"
+              >
+                <Trash2 size={16} aria-hidden />
+                {t('ai.disconnect')}
+              </button>
+            </div>
+            {lastError && (
+              <p className="rounded-xl bg-surface-2/60 px-3 py-2 text-xs leading-snug break-words text-muted">
+                <span className="font-medium">{t('ai.lastError')}:</span> {lastError}
+              </p>
+            )}
           </>
         )}
       </GlassCard>

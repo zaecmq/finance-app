@@ -6,31 +6,70 @@
 const BASE = 'https://generativelanguage.googleapis.com/v1beta'
 
 export class AiError extends Error {
-  readonly kind: 'key' | 'quota' | 'network' | 'model' | 'other'
+  /** busy = Google's servers are overloaded (503) — worth trying again / another model */
+  readonly kind: 'key' | 'quota' | 'network' | 'model' | 'busy' | 'other'
   constructor(message: string, kind: AiError['kind']) {
     super(message)
     this.kind = kind
   }
 }
 
-async function call<T>(key: string, path: string, body?: unknown): Promise<T> {
-  let res: Response
-  try {
-    res = await fetch(BASE + path, {
-      method: body ? 'POST' : 'GET',
-      headers: { 'x-goog-api-key': key, ...(body ? { 'Content-Type': 'application/json' } : {}) },
-      body: body ? JSON.stringify(body) : undefined,
-    })
-  } catch {
-    throw new AiError('network', 'network')
+/** the model answered with plain text instead of JSON — the text is kept */
+export class NotJsonError extends AiError {
+  readonly text: string
+  constructor(text: string) {
+    super(`not json: ${text.slice(0, 120)}`, 'other')
+    this.text = text
   }
-  if (res.ok) return (await res.json()) as T
-  const text = await res.text().catch(() => '')
-  if (res.status === 429) throw new AiError(text, 'quota')
-  if (res.status === 401 || res.status === 403 || /API key/i.test(text))
-    throw new AiError(text, 'key')
-  if (res.status === 404) throw new AiError(text, 'model')
-  throw new AiError(`HTTP ${res.status} ${text.slice(0, 200)}`, 'other')
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+/** Google's own short explanation from an error body: {"error":{"code","message","status"}} */
+function reason(status: number, text: string): string {
+  try {
+    const e = (JSON.parse(text) as { error?: { message?: string; status?: string } }).error
+    if (e?.message) return `HTTP ${status} ${e.status ?? ''}: ${e.message}`.slice(0, 300)
+  } catch {
+    /* not JSON */
+  }
+  return `HTTP ${status} ${text}`.trim().slice(0, 300)
+}
+
+async function call<T>(key: string, path: string, body?: unknown): Promise<T> {
+  // overloaded / internal errors are usually gone in a few seconds → try up to 3 times
+  for (let attempt = 0; ; attempt++) {
+    let res: Response
+    try {
+      res = await fetch(BASE + path, {
+        method: body ? 'POST' : 'GET',
+        headers: {
+          'x-goog-api-key': key,
+          ...(body ? { 'Content-Type': 'application/json' } : {}),
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      })
+    } catch (e) {
+      if (attempt < 1) {
+        await sleep(1200)
+        continue
+      }
+      throw new AiError(`network: ${e instanceof Error ? e.message : String(e)}`, 'network')
+    }
+    if (res.ok) return (await res.json()) as T
+    const text = await res.text().catch(() => '')
+    const why = reason(res.status, text)
+    if (res.status >= 500 && attempt < 2) {
+      await sleep(1500 * (attempt + 1))
+      continue
+    }
+    if (res.status === 429) throw new AiError(why, 'quota')
+    if (res.status === 401 || res.status === 403 || /API.?key/i.test(text))
+      throw new AiError(why, 'key')
+    if (res.status === 404) throw new AiError(why, 'model')
+    if (res.status >= 500) throw new AiError(why, 'busy')
+    throw new AiError(why, 'other')
+  }
 }
 
 export interface ModelInfo {
@@ -104,7 +143,13 @@ export async function askJson<T>(p: {
     contents,
     generationConfig: { responseMimeType: 'application/json', temperature: 0.6 },
   }
-  type Resp = { candidates?: { content?: { parts?: { text?: string }[] } }[] }
+  type Resp = {
+    candidates?: {
+      content?: { parts?: { text?: string; thought?: boolean }[] }
+      finishReason?: string
+    }[]
+    promptFeedback?: { blockReason?: string }
+  }
   let r: Resp
   try {
     r = await call<Resp>(p.key, `/models/${p.model}:generateContent`, body)
@@ -121,7 +166,17 @@ export async function askJson<T>(p: {
       })
     } else throw e
   }
-  const text = r.candidates?.[0]?.content?.parts?.map((x) => x.text ?? '').join('') ?? ''
+  const c = r.candidates?.[0]
+  const text =
+    c?.content?.parts
+      ?.filter((x) => !x.thought)
+      .map((x) => x.text ?? '')
+      .join('') ?? ''
+  if (!text.trim())
+    throw new AiError(
+      `empty answer (${r.promptFeedback?.blockReason ?? c?.finishReason ?? 'no candidates'})`,
+      'other',
+    )
   return parseJsonLoose<T>(text)
 }
 
@@ -136,8 +191,14 @@ export function parseJsonLoose<T>(text: string): T {
   } catch {
     const a = t.indexOf('{')
     const b = t.lastIndexOf('}')
-    if (a >= 0 && b > a) return JSON.parse(t.slice(a, b + 1)) as T
-    throw new AiError('not json', 'other')
+    if (a >= 0 && b > a) {
+      try {
+        return JSON.parse(t.slice(a, b + 1)) as T
+      } catch {
+        /* fall through */
+      }
+    }
+    throw new NotJsonError(t)
   }
 }
 

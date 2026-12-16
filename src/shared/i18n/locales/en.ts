@@ -951,6 +951,9 @@ const en: Messages = {
     tapHint: 'Tap the hare to ask',
   },
   assistant: {
+    locked:
+      'The AI key is protected by your PIN, but the app has not been unlocked with it yet. Lock and unlock the app with the PIN (or reconnect the key in AI settings).',
+    retry: 'Try again',
     hello: "Hi! I'm {{name}} 🐰 Ask me how to do something in the app, or about your money.",
     placeholder: 'Ask {{name}}…',
     send: 'Send',
@@ -1003,6 +1006,10 @@ const en: Messages = {
     err_quota: 'Request limit reached — try a bit later',
     err_network: 'No connection to Google',
     err_model: 'The model is not available for this key — pick another one in AI settings',
+    err_busy: 'Google servers are overloaded right now — try in a minute',
+    lastError: 'Last error (for checking)',
+    check: 'Check connection',
+    checkOk: 'All good — the AI answers',
     err_other: 'The AI could not answer — try again',
   },
   voice: {

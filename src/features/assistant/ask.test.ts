@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { systemPrompt } from './ask'
+import { cleanHistory, systemPrompt } from './ask'
 
 describe('assistant prompt', () => {
   it('lists every reaction and action and asks for JSON', () => {
@@ -13,5 +13,22 @@ describe('assistant prompt', () => {
     expect(systemPrompt({ name: 'Z', lang: 'uk', summary: 'Загальний баланс: 1 ₴' })).toContain(
       'Дані користувача (підсумки):\nЗагальний баланс: 1 ₴',
     )
+  })
+})
+
+describe('cleanHistory', () => {
+  it('merges same-role turns and starts with the user', () => {
+    expect(
+      cleanHistory([
+        { role: 'model', text: 'hi' },
+        { role: 'user', text: 'a' },
+        { role: 'user', text: 'b' },
+        { role: 'model', text: '' },
+        { role: 'model', text: 'ok' },
+      ]),
+    ).toEqual([
+      { role: 'user', text: 'a\nb' },
+      { role: 'model', text: 'ok' },
+    ])
   })
 })

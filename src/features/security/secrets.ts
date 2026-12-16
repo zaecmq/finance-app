@@ -107,3 +107,8 @@ export async function rekeySecrets(newPin: string | null): Promise<void> {
   setSessionPin(newPin)
   await setSetting('secrets', next)
 }
+
+/** is something saved under this name (maybe still locked by the PIN)? */
+export async function hasSecret(name: SecretName): Promise<boolean> {
+  return !!(await getSetting('secrets'))[name]
+}

@@ -1,4 +1,4 @@
-import { ArrowRight, Mic, SendHorizontal, Square } from 'lucide-react'
+import { ArrowRight, Mic, RotateCcw, SendHorizontal, Square } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -12,13 +12,19 @@ import { Hare } from '../hare/Hare'
 import { useHare } from '../hare/store'
 import { useRates } from '../rates/useRates'
 import { useSpeech } from '../voice/useSpeech'
-import { NoKeyError, askAssistant } from './ask'
+import { LockedKeyError, NoKeyError, askAssistant, rememberError } from './ask'
 import type { AssistantAction } from './guide'
 
 interface Msg {
   role: 'user' | 'model'
   text: string
   action?: AssistantAction
+  /** a message from the app itself (error, "connect AI") — not sent to the AI */
+  local?: boolean
+  /** technical reason of an error, shown small */
+  detail?: string
+  /** the question to send again */
+  retry?: string
 }
 
 /** The chat with the hare: open from Home (tap the hare). Kept only while the app is open. */
@@ -80,7 +86,12 @@ export function AssistantSheet() {
     const question = q.trim()
     if (!question || busy) return
     setText('')
-    const history = [...useAssistant.getState().messages, { role: 'user' as const, text: question }]
+    // the app's own notes and the questions that failed are not part of the conversation
+    const prev = useAssistant.getState().messages
+    const history = [
+      ...prev.filter((m, i) => !m.local && !prev[i + 1]?.local),
+      { role: 'user' as const, text: question },
+    ]
     push({ role: 'user', text: question })
     setBusy(true)
     useHare.getState().react('thinking', 0)
@@ -92,14 +103,24 @@ export function AssistantSheet() {
       push({ role: 'model', text: r.reply, action: r.action === 'none' ? undefined : r.action })
       useHare.getState().react(r.reaction, 4000)
     } catch (e) {
+      rememberError(e)
       if (e instanceof NoKeyError) {
-        push({ role: 'model', text: t('assistant.noKey'), action: 'open_ai_settings' })
+        push({ role: 'model', text: t('assistant.noKey'), action: 'open_ai_settings', local: true })
         useHare.getState().react('explain', 4000)
+      } else if (e instanceof LockedKeyError) {
+        push({ role: 'model', text: t('assistant.locked'), local: true, retry: question })
+        useHare.getState().react('shy', 4000)
       } else {
         push({
           role: 'model',
           text: t(aiErrorKey(e)),
-          action: e instanceof AiError && e.kind === 'model' ? 'open_ai_settings' : undefined,
+          action:
+            e instanceof AiError && (e.kind === 'model' || e.kind === 'key')
+              ? 'open_ai_settings'
+              : undefined,
+          local: true,
+          detail: e instanceof Error ? e.message.slice(0, 220) : String(e),
+          retry: question,
         })
         useHare.getState().react('sad', 3000)
       }
@@ -181,6 +202,22 @@ export function AssistantSheet() {
           {messages.map((m, i) => (
             <div key={i} className="flex flex-col gap-1.5">
               <Bubble role={m.role} text={m.text} />
+              {m.detail && (
+                <p className="max-w-[85%] px-2 text-[11px] leading-snug break-words text-muted/80">
+                  {m.detail}
+                </p>
+              )}
+              {m.retry && i === messages.length - 1 && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void send(m.retry!)}
+                  className="flex min-h-10 items-center gap-1.5 self-start rounded-full px-4 text-sm font-medium ring-1 ring-line hover:bg-surface-2/60"
+                >
+                  <RotateCcw size={15} aria-hidden />
+                  {t('assistant.retry')}
+                </button>
+              )}
               {m.action && (
                 <button
                   type="button"
