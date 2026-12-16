@@ -47,6 +47,19 @@ export function MarketsPage() {
     return out
   }, [holdings])
 
+  // the widget needs a fixed pixel height (a calc()/min-height box leaves it at 150 px)
+  const [height, setHeight] = useState(420)
+  useEffect(() => {
+    const fit = () => {
+      const top = box.current?.getBoundingClientRect().top ?? 200
+      const bottom = window.innerWidth < 1024 ? 130 : 60
+      setHeight(Math.max(360, Math.round(window.innerHeight - top - window.scrollY - bottom)))
+    }
+    fit()
+    window.addEventListener('resize', fit)
+    return () => window.removeEventListener('resize', fit)
+  }, [online, mine.length])
+
   useEffect(() => {
     const el = box.current
     if (!el || !online) return
@@ -113,7 +126,8 @@ export function MarketsPage() {
         {online ? (
           <div
             ref={box}
-            className="tradingview-widget-container -mx-4 h-[calc(100dvh-270px)] min-h-[360px] overflow-hidden sm:mx-0 sm:rounded-3xl"
+            className="tradingview-widget-container -mx-4 overflow-hidden sm:mx-0 sm:rounded-3xl"
+            style={{ height }}
           />
         ) : (
           <div className="glass flex flex-col items-center gap-2 rounded-3xl p-8 text-center text-muted">
