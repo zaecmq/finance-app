@@ -43,7 +43,19 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         // Greek/Vietnamese font files are never needed offline
-        globIgnores: ['**/inter-greek*', '**/inter-vietnamese*'],
+        // the OCR engine (~9 MB) is not downloaded up front — only on the first receipt scan
+        globIgnores: ['**/inter-greek*', '**/inter-vietnamese*', 'tesseract/**'],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.includes('/tesseract/'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'ocr-engine',
+              expiration: { maxEntries: 10 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+        ],
         navigateFallback: 'index.html',
         // background reminders (periodic sync) and taps on notifications
         importScripts: ['reminders-sw.js'],

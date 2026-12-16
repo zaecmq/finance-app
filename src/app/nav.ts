@@ -70,11 +70,14 @@ export const useAccountSheet = create<AccountSheetState>((set) => ({
 export const useQuickSheet = create<{
   open: boolean
   text: string
-  show: (text?: string) => void
+  /** start listening to the microphone right away */
+  voice: boolean
+  show: (text?: string, voice?: boolean) => void
   hide: () => void
 }>((set) => ({
   open: false,
   text: '',
-  show: (text = '') => set({ open: true, text }),
-  hide: () => set({ open: false }),
+  voice: false,
+  show: (text = '', voice = false) => set({ open: true, text, voice }),
+  hide: () => set({ open: false, voice: false }),
 }))

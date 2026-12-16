@@ -1,5 +1,7 @@
-import { ArrowLeftRight, Check, PencilLine, Plus } from 'lucide-react'
+import { ArrowLeftRight, Check, Mic, PencilLine, Plus, Square } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSpeech } from '../voice/useSpeech'
+import { prepareSpoken } from '../voice/words'
 import { useTranslation } from 'react-i18next'
 import { useAccountSheet, useQuickSheet, useTxSheet } from '../../app/nav'
 import { useAccounts, useCategories, useCategoryName } from '../../shared/data/hooks'
@@ -29,7 +31,8 @@ const EXAMPLES = [
 export function QuickSheet() {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
-  const { open, text: initial, hide } = useQuickSheet()
+  const { open, text: initial, voice: voiceOnOpen, hide } = useQuickSheet()
+  const speech = useSpeech(lang)
   const showDraft = useTxSheet((s) => s.showDraft)
   const showAccount = useAccountSheet((s) => s.show)
   const accounts = useAccounts()
@@ -41,13 +44,41 @@ export function QuickSheet() {
   const [text, setText] = useState('')
   const input = useRef<HTMLTextAreaElement>(null)
 
+  const listen = () =>
+    speech.start((said) => {
+      const line = prepareSpoken(said)
+      setText((prev) => (prev.trim() ? `${prev.trim().replace(/[;,]$/, '')}; ${line}` : line))
+    })
+
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      speech.stop()
+      return
+    }
     setText(initial)
+    // opened with the microphone button → listen at once, no keyboard
+    if (voiceOnOpen && speech.supported) {
+      listen()
+      return
+    }
     // focus after the sheet animation so the keyboard opens on phones
     const id = setTimeout(() => input.current?.focus(), 120)
     return () => clearTimeout(id)
-  }, [open, initial])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the sheet opens
+  }, [open, initial, voiceOnOpen])
+
+  useEffect(() => {
+    if (!speech.error) return
+    const key =
+      speech.error === 'not-allowed' || speech.error === 'service-not-allowed'
+        ? 'voice.denied'
+        : speech.error === 'network'
+          ? 'voice.offline'
+          : speech.error === 'no-speech'
+            ? 'voice.noSpeech'
+            : 'voice.failed'
+    toast(t(key), 'error')
+  }, [speech.error, t])
 
   const drafts = useMemo(
     () =>
@@ -103,21 +134,42 @@ export function QuickSheet() {
   return (
     <Sheet open={open} onClose={hide} title={t('quick.title')}>
       <div className="flex flex-col gap-3">
-        <textarea
-          ref={input}
-          value={text}
-          rows={2}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault()
-              void save()
-            }
-          }}
-          enterKeyHint="done"
-          placeholder={t('quick.placeholder')}
-          className="min-h-14 w-full resize-none rounded-2xl bg-surface-2/80 px-4 py-3 text-lg text-text ring-1 ring-line outline-none placeholder:text-muted/70 focus:ring-2 focus:ring-accent-soft"
-        />
+        <div className="relative">
+          <textarea
+            ref={input}
+            value={speech.listening ? speech.interim || text : text}
+            readOnly={speech.listening}
+            rows={2}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault()
+                void save()
+              }
+            }}
+            enterKeyHint="done"
+            placeholder={t('quick.placeholder')}
+            className={`min-h-14 w-full resize-none rounded-2xl bg-surface-2/80 py-3 pl-4 text-lg text-text ring-1 ring-line outline-none placeholder:text-muted/70 focus:ring-2 focus:ring-accent-soft ${speech.supported ? 'pr-14' : 'pr-4'}`}
+          />
+          {speech.supported && (
+            <button
+              type="button"
+              onClick={() => (speech.listening ? speech.stop() : listen())}
+              aria-label={speech.listening ? t('voice.stop') : t('voice.say')}
+              aria-pressed={speech.listening}
+              className={`absolute top-2 right-2 grid size-10 place-items-center rounded-full transition-colors ${
+                speech.listening
+                  ? 'animate-pulse bg-expense text-white'
+                  : 'bg-accent/15 text-lavender hover:bg-accent/25'
+              }`}
+            >
+              {speech.listening ? <Square size={16} fill="currentColor" /> : <Mic size={18} />}
+            </button>
+          )}
+        </div>
+        {speech.listening && (
+          <p className="-mt-1 px-1 text-sm text-lavender">{t('voice.listening')}</p>
+        )}
 
         {!text.trim() && (
           <div className="flex flex-col gap-2">

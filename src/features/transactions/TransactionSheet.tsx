@@ -16,7 +16,9 @@ import {
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAccountSheet, useQuickSheet, useTxSheet } from '../../app/nav'
-import { learnWords, noteWords } from '../quick/parse'
+import { learnWords, noteWords, parseQuickLine } from '../quick/parse'
+import { ReceiptChip, ReceiptPhoto, ScanProgress } from '../receipt/ReceiptUI'
+import { scanReceipt, type ScanStage } from '../receipt/scan'
 import {
   useAccounts,
   useBalances,
@@ -91,6 +93,10 @@ export function TransactionSheet() {
   const [splitPayer, setSplitPayer] = useState<'me' | 'them'>('me')
   const [shareMode, setShareMode] = useState<'half' | 'all' | 'custom'>('half')
   const [share, setShare] = useState('')
+  // receipt photo: attached to the operation; exact time from its QR code
+  const [photo, setPhoto] = useState<Blob | undefined>()
+  const [receiptTime, setReceiptTime] = useState<number | undefined>()
+  const [scan, setScan] = useState<{ stage: ScanStage; progress?: number } | null>(null)
   const debts = useDebts()
   const people = useMemo(() => {
     const seen = new Map<string, string>()
@@ -123,6 +129,9 @@ export function TransactionSheet() {
     setShare('')
     setCashback('')
     setCashbackOpen(false)
+    setPhoto(undefined)
+    setReceiptTime(undefined)
+    setScan(null)
     if (sheet.editId) {
       if (!editing) return
       setType(editing.type)
@@ -138,6 +147,7 @@ export function TransactionSheet() {
       setCategoryId(editing.categoryId)
       setCashback(editing.cashback ? toInput(editing.cashback, editing.currency) : '')
       setCashbackOpen(!!editing.cashback)
+      setPhoto(editing.receiptImage)
       return
     }
     const pre = sheet.prefill
@@ -239,6 +249,50 @@ export function TransactionSheet() {
     setActive('amount')
   }
 
+  /** photo of a receipt → amount, date, shop (note) and a category guess */
+  const onReceipt = async (file: File) => {
+    setScan({ stage: 'qr' })
+    try {
+      const r = await scanReceipt(file, (stage, progress) => setScan({ stage, progress }))
+      setPhoto(r.photo)
+      if (r.amount) {
+        setAmount(toInput(r.amount, currency))
+        setActive('amount')
+      }
+      if (r.date) {
+        setDay(toDateInput(r.date))
+        setReceiptTime(r.date)
+      }
+      if (r.store && !note.trim()) {
+        setNote(r.store)
+        setNoteOpen(true)
+      }
+      if (r.store && !categoryId) {
+        const guess = parseQuickLine(`${r.store} 1`, {
+          accounts,
+          categories,
+          learned,
+          defaultAccountId: accountId,
+          rates,
+        })?.categoryId
+        if (guess && categories.find((c) => c.id === guess)?.kind === 'expense')
+          setCategoryId(guess)
+      }
+      toast(
+        r.amount
+          ? t(r.from === 'qr' ? 'receipt.okQr' : 'receipt.okText', {
+              amount: formatMoney(r.amount, currency, { lang }),
+            })
+          : t('receipt.noAmount'),
+        r.amount ? undefined : 'error',
+      )
+    } catch {
+      toast(t('receipt.failed'), 'error')
+    } finally {
+      setScan(null)
+    }
+  }
+
   const save = async (catOverride?: string | null) => {
     if (!canContinue || !account) return
     const cat = catOverride === undefined ? categoryId : (catOverride ?? undefined)
@@ -280,8 +334,9 @@ export function TransactionSheet() {
       categoryId: isTransfer ? undefined : cat,
       tagIds,
       note: note.trim(),
-      date: composeDate(day, editing?.date ?? sheet.prefill?.date),
-      source: editing?.source ?? (sheet.prefill ? 'quick_text' : 'manual'),
+      date: composeDate(day, receiptTime ?? editing?.date ?? sheet.prefill?.date),
+      source: editing?.source ?? (photo ? 'receipt' : sheet.prefill ? 'quick_text' : 'manual'),
+      receiptImage: photo,
       cashback: cashbackMinor > 0 ? cashbackMinor : undefined,
       splitShare: shared ? shareMinor : undefined,
     }
@@ -705,6 +760,7 @@ export function TransactionSheet() {
               className="absolute inset-0 cursor-pointer opacity-0"
             />
           </label>
+          {isExpense && <ReceiptChip busy={!!scan} onFile={(f) => void onReceipt(f)} />}
           <Chip active={noteOpen || !!note} onClick={() => setNoteOpen((v) => !v)}>
             <PencilLine size={16} aria-hidden />
             {t('tx.note')}
@@ -741,6 +797,17 @@ export function TransactionSheet() {
             </Chip>
           )}
         </div>
+
+        {scan && <ScanProgress stage={scan.stage} progress={scan.progress} />}
+        {photo && !scan && (
+          <ReceiptPhoto
+            blob={photo}
+            onRemove={() => {
+              setPhoto(undefined)
+              setReceiptTime(undefined)
+            }}
+          />
+        )}
 
         {(noteOpen || note) && (
           <TextField

@@ -1,5 +1,5 @@
 import { countsInStats } from '../../shared/lib/tx'
-import { ArrowLeftRight, HandCoins } from 'lucide-react'
+import { ArrowLeftRight, HandCoins, Receipt } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useTxSheet } from '../../app/nav'
@@ -70,7 +70,12 @@ export function TransactionRow({ tx, ctx }: { tx: Transaction; ctx: ListContext 
         />
       )}
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium">{title}</span>
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate font-medium">{title}</span>
+          {tx.receiptImage && (
+            <Receipt size={14} className="shrink-0 text-muted" aria-label={t('receipt.photo')} />
+          )}
+        </span>
         {subtitle && <span className="block truncate text-sm text-muted">{subtitle}</span>}
       </span>
       <span className="shrink-0 text-right">

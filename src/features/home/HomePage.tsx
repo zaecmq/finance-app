@@ -5,6 +5,7 @@ import {
   ArrowUpRight,
   ChevronDown,
   FlaskConical,
+  Mic,
   PencilLine,
   Plus,
   SlidersHorizontal,
@@ -41,6 +42,7 @@ import { InsightsCarousel } from '../insights/InsightsCarousel'
 import { SavingsHomeCard } from '../savings/SavingsHomeCard'
 import { useRates } from '../rates/useRates'
 import { SyncStatus } from '../monobank/SyncStatus'
+import { speechSupported } from '../voice/useSpeech'
 import { AccountPickerSheet } from '../transactions/AccountSwitch'
 import { TransactionRow } from '../transactions/TransactionList'
 import { Money, maskText } from '../../shared/ui/Money'
@@ -188,14 +190,26 @@ export function HomePage() {
             />
           </div>
           {accounts.length > 0 && (
-            <button
-              type="button"
-              onClick={() => showQuick()}
-              className="glass mt-6 flex min-h-12 w-full max-w-sm items-center gap-2.5 rounded-full px-4 text-left text-[15px] text-muted transition-colors hover:text-text"
-            >
-              <PencilLine size={18} className="shrink-0 text-lavender" aria-hidden />
-              <span className="truncate">{t('quick.homePlaceholder')}</span>
-            </button>
+            <div className="glass mt-6 flex min-h-12 w-full max-w-sm items-center rounded-full pr-1 text-[15px] text-muted">
+              <button
+                type="button"
+                onClick={() => showQuick()}
+                className="flex min-h-12 min-w-0 flex-1 items-center gap-2.5 rounded-full pl-4 text-left transition-colors hover:text-text"
+              >
+                <PencilLine size={18} className="shrink-0 text-lavender" aria-hidden />
+                <span className="truncate">{t('quick.homePlaceholder')}</span>
+              </button>
+              {speechSupported() && (
+                <button
+                  type="button"
+                  onClick={() => showQuick('', true)}
+                  aria-label={t('voice.say')}
+                  className="grid size-10 shrink-0 place-items-center rounded-full bg-accent/15 text-lavender hover:bg-accent/25"
+                >
+                  <Mic size={18} />
+                </button>
+              )}
+            </div>
           )}
         </section>
 
