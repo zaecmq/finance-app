@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { GlassCard } from '../../shared/ui/GlassCard'
 import { Page } from '../../shared/ui/Page'
-import { Hare } from './Hare'
+import { PixelHare } from './PixelHare'
 import { REACTION_IDS, REACTIONS, type Reaction } from './store'
 
 /** All the hare's reactions side by side; tap one to play it again. */
@@ -19,7 +19,7 @@ export function HareGallery() {
               onClick={() => setTicks((s) => ({ ...s, [r]: (s[r] ?? 0) + 1 }))}
               className="flex w-full flex-col items-center gap-1 p-2 pt-4 text-center"
             >
-              <Hare reaction={r} tick={ticks[r] ?? 0} size={64} />
+              <PixelHare reaction={r} tick={ticks[r] ?? 0} size={80} />
               <span className="text-xs font-semibold">{r}</span>
               <span className="text-[11px] leading-tight text-muted">{REACTIONS[r]}</span>
             </button>

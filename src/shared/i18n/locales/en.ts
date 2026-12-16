@@ -1100,7 +1100,7 @@ const en: Messages = {
     title: 'Character on Home',
     hint: 'A pixel chibi walks under the balance and reacts to events',
     skin: 'Who',
-    tips: 'Tap — it hops, double-tap — opens the assistant. Reacts to income, big expenses, hidden sums and the assistant’s answers.',
+    tips: 'Press and hold to pick it up and carry it around; let go and it drops back. Tap — it hops, double-tap — opens the assistant. Reacts to income, big expenses, hidden sums and the assistant’s answers.',
     skins: {
       hare: 'Hare',
       cat: 'Cat',

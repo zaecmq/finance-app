@@ -9,7 +9,7 @@ import {
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { Hare } from '../hare/Hare'
+import { PixelHare } from '../hare/PixelHare'
 import { setSetting, useSetting } from '../../shared/db/settings'
 import { PrimaryButton, TextField } from '../../shared/ui/Field'
 import { GlassCard } from '../../shared/ui/GlassCard'
@@ -217,7 +217,7 @@ export function AiSection() {
         to="/hare"
         className="glass flex min-h-14 items-center gap-3 rounded-2xl px-3 hover:bg-surface-2/40"
       >
-        <Hare reaction="wave" tick={0} size={40} />
+        <PixelHare reaction="wave" size={44} />
         <span className="flex-1 text-sm font-medium">{t('hare.openGallery')}</span>
         <ChevronRight size={18} className="text-muted" aria-hidden />
       </Link>

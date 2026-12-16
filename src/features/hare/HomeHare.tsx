@@ -7,7 +7,7 @@ import { haptic } from '../../shared/lib/haptic'
 import { convert, type RatesToUAH } from '../../shared/lib/rates'
 import { usePrefs } from '../../shared/prefs/store'
 import { useAssistant } from '../assistant/AssistantSheet'
-import { Hare } from './Hare'
+import { PixelHare } from './PixelHare'
 import { useHare, type Reaction } from './store'
 
 /** a manual expense at least this big (in UAH) surprises the hare */
@@ -68,9 +68,9 @@ export function HomeHare({ rates }: { rates: RatesToUAH | undefined }) {
       whileTap={{ scale: 0.92 }}
       aria-label={t('hare.tapHint')}
       title={t('hare.tapHint')}
-      className="absolute top-0 left-0 z-10 rounded-3xl p-0.5"
+      className="absolute -top-2 -left-1 z-10 rounded-3xl p-0.5"
     >
-      <Hare reaction={shown} tick={chibiOn ? 0 : tick} size={50} face />
+      <PixelHare reaction={shown} tick={chibiOn ? 0 : tick} size={60} />
     </motion.button>
   )
 }
