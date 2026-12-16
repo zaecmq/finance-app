@@ -89,7 +89,9 @@ export const setSyncRates = (r: RatesToUAH | undefined) => {
 /** wait for the bank's 1-request-per-minute limit, then call */
 async function throttled<T>(fn: () => Promise<T>): Promise<T> {
   for (let attempt = 0; ; attempt++) {
-    const wait = lastRequestAt() + REQUEST_GAP_MS - Date.now()
+    // (tests can shorten the bank's pause; never set in normal use)
+    const gap = Number(localStorage.getItem('mono.testGapMs')) || REQUEST_GAP_MS
+    const wait = lastRequestAt() + gap - Date.now()
     if (wait > 0) {
       useMonoSync.setState({ nextAt: Date.now() + wait })
       await sleep(wait)
@@ -383,6 +385,9 @@ let autoHeldUntil = 0
 export async function saveLinks(links: Record<string, MonoLink>) {
   // the automatic check would otherwise start first and cost an extra minute
   autoHeldUntil = Date.now() + 15_000
+  const ever = new Set(await getSetting('mono.everLinked'))
+  for (const l of Object.values(links)) ever.add(l.accountId)
+  await setSetting('mono.everLinked', [...ever])
   await setSetting('mono.links', links)
   for (const l of Object.values(links))
     if (l.bankBalance !== undefined) await align(l.accountId, l.bankBalance)

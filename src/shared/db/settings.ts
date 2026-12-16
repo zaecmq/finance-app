@@ -40,6 +40,8 @@ export interface Settings {
   'mono.auto': boolean
   /** Monobank: description → category the user picked (learned from corrections) */
   'mono.rules': Record<string, string>
+  /** Monobank: app accounts that were ever linked (to offer cleaning up after unlinking) */
+  'mono.everLinked': string[]
   /** Monobank: what happened on the last syncs (newest first), to understand problems */
   'mono.log': MonoLogEntry[]
 }
@@ -117,6 +119,7 @@ export const SETTING_DEFAULTS: Settings = {
   'mono.auto': true,
   'mono.rules': {},
   'mono.log': [],
+  'mono.everLinked': [],
 }
 
 export async function getSetting<K extends keyof Settings>(key: K): Promise<Settings[K]> {
