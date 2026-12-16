@@ -12,7 +12,7 @@ import { useRates } from '../rates/useRates'
 import { settleUp, whoOwesWhom, type PersonBalance } from './actions'
 import { AccountChips } from './Pickers'
 import type { Debt } from './types'
-import { maskText } from '../../shared/ui/Money'
+import { maskText, Money } from '../../shared/ui/Money'
 
 /** "Хто кому винен": net balance with each person + "Розрахувались". */
 export function WhoOwesWhom({ debts }: { debts: Debt[] }) {
@@ -74,10 +74,10 @@ function SettleSheet({ row, onClose }: { row: PersonBalance | null; onClose: () 
     <Sheet open={!!row} onClose={onClose} title={t('split.settleTitle', { person: row.person })}>
       <div className="flex flex-col gap-4">
         <p
-          className={`tabular money text-center text-3xl font-bold ${row.net >= 0 ? 'text-income' : 'text-expense'}`}
+          className={`tabular text-center text-3xl font-bold ${row.net >= 0 ? 'text-income' : 'text-expense'}`}
         >
           {row.net >= 0 ? '+' : '−'}
-          {money(row.net)}
+          <Money>{money(row.net)}</Money>
         </p>
         <p className="text-center text-sm text-muted">
           {row.net >= 0

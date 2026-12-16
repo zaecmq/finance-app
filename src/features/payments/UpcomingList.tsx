@@ -10,6 +10,7 @@ import { useRates } from '../rates/useRates'
 import { confirmRecurring, payLoan, skipRecurring } from './actions'
 import { loanState, type UpcomingItem } from './calc'
 import { usePaymentSheets } from './store'
+import { Money } from '../../shared/ui/Money'
 
 /** "сьогодні", "завтра", "через 3 дні", "2 дні тому" */
 export function useRelDay() {
@@ -105,10 +106,8 @@ export function UpcomingList({ items, now }: { items: UpcomingItem[]; now: numbe
                   {[rel(u.date, now), sub].filter(Boolean).join(' · ')}
                 </span>
               </span>
-              <span
-                className={`tabular money shrink-0 font-semibold ${income ? 'text-income' : ''}`}
-              >
-                {money}
+              <span className={`tabular shrink-0 font-semibold ${income ? 'text-income' : ''}`}>
+                <Money>{money}</Money>
               </span>
             </button>
             {skip && (

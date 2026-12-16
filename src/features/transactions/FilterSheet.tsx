@@ -122,7 +122,11 @@ export function FilterSheet({
                 active={preset === p}
                 onClick={() => {
                   setPreset(p)
-                  if (p !== 'custom') set(presetRange(p))
+                  // "all" must clear both ends, so set them explicitly
+                  if (p !== 'custom') {
+                    const r = presetRange(p)
+                    set({ from: r.from, to: r.to })
+                  }
                 }}
               >
                 {t(`filters.periods.${p}`)}

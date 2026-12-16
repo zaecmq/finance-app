@@ -99,14 +99,11 @@ body {
   font-feature-settings: 'tnum', 'cv11';
 }
 
-/* hidden sums: the digits stay in place, blurred like frosted glass */
-.money {
-  transition: filter 0.25s ease;
-}
-html.amounts-hidden .money {
-  filter: blur(0.3em);
-  -webkit-user-select: none;
-  user-select: none;
+/* charts: no focus frame around a slice / bar after a tap (the tooltip is enough) */
+.recharts-wrapper :focus,
+.recharts-wrapper :focus-visible,
+.recharts-surface:focus {
+  outline: none;
 }
 
 /* ---------- Glass ---------- */

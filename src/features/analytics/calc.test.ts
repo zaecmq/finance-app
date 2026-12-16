@@ -226,4 +226,31 @@ describe('analytics', () => {
     ).toEqual([17, 24, 31])
     expect(days[19]!.plans[0]).toMatchObject({ kind: 'savings', amount: 41_200 })
   })
+
+  it('months follow the financial month start day', () => {
+    // month starts on the 10th: 9 Dec belongs to Nov 10 – Dec 9, 10 Dec to Dec 10 – Jan 9
+    const m = monthly(
+      [tx({ date: d(2026, 12, 9), amount: 1_000 }), tx({ date: d(2026, 12, 10), amount: 2_000 })],
+      undefined,
+      2,
+      NOW,
+      10,
+    )
+    expect(m.map((p) => new Date(p.month).getDate())).toEqual([10, 10])
+    expect(m.map((p) => p.expense)).toEqual([1_000, 2_000])
+  })
+
+  it('forecast runs to the end of the financial month', () => {
+    // 15 Dec, month starts on the 20th → ends 19 Dec: 4 days left
+    const f = forecastMonthEnd({
+      balance: 0,
+      txs: [],
+      recurring: [],
+      loans: [],
+      rates: undefined,
+      now: NOW,
+      startDay: 20,
+    })
+    expect(f.daysLeft).toBe(4)
+  })
 })

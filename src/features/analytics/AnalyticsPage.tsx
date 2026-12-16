@@ -1,4 +1,6 @@
-import { addMonths, format, isSameMonth, startOfMonth } from 'date-fns'
+import { addMonths, format } from 'date-fns'
+import { useSetting } from '../../shared/db/settings'
+import { periodContaining } from '../../shared/lib/period'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -23,7 +25,10 @@ export function AnalyticsPage() {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const [now] = useState(() => Date.now())
-  const [month, setMonth] = useState(() => startOfMonth(now).getTime())
+  // "month" = financial month: from the start day set in More → Currencies & budget
+  const startDay = useSetting('period.startDay')
+  const [offset, setOffset] = useState(0)
+  const month = addMonths(periodContaining(new Date(now), startDay).start, offset).getTime()
   const allTxs = useTransactions()
   const allAccounts = useAccounts()
   const balances = useBalances(allAccounts, allTxs)
@@ -67,11 +72,11 @@ export function AnalyticsPage() {
   const total = sel
     ? (convert(balances.get(sel.id) ?? 0, sel.currency, 'UAH', rates) ?? 0)
     : totalIn('UAH', allAccounts, balances, rates).total
-  const isCurrent = isSameMonth(month, now)
+  const isCurrent = offset === 0
 
   const forecast = useMemo(
-    () => forecastMonthEnd({ balance: total, txs: ownTxs, recurring, loans, rates, now }),
-    [total, ownTxs, recurring, loans, rates, now],
+    () => forecastMonthEnd({ balance: total, txs: ownTxs, recurring, loans, rates, now, startDay }),
+    [total, ownTxs, recurring, loans, rates, now, startDay],
   )
   const calData = useMemo(
     () => ({
@@ -96,24 +101,34 @@ export function AnalyticsPage() {
     [recurring, loans, debts, items, selId],
   )
   const monthEnd = addMonths(month, 1).getTime()
-  const label = format(month, 'LLLL yyyy', { locale: dfLocale(lang) })
+  const locale = dfLocale(lang)
+  const sameYear = new Date(month).getFullYear() === new Date(now).getFullYear()
+  const label =
+    startDay === 1
+      ? format(month, 'LLLL yyyy', { locale })
+      : `${format(month, 'd MMM', { locale })} – ${format(monthEnd - 86_400_000, sameYear ? 'd MMM' : 'd MMM yyyy', { locale })}`.replace(
+          /\./g,
+          '',
+        )
 
   const nav = (
     <div className="flex items-center gap-1">
       <button
         type="button"
         aria-label={t('analytics.prevMonth')}
-        onClick={() => setMonth((m) => addMonths(m, -1).getTime())}
+        onClick={() => setOffset((o) => o - 1)}
         className="grid size-11 place-items-center rounded-full hover:bg-surface-2"
       >
         <ChevronLeft size={20} />
       </button>
-      <span className="min-w-32 text-center font-semibold capitalize">{label}</span>
+      <span className={`min-w-32 text-center font-semibold ${startDay === 1 ? 'capitalize' : ''}`}>
+        {label}
+      </span>
       <button
         type="button"
         aria-label={t('analytics.nextMonth')}
         disabled={isCurrent}
-        onClick={() => setMonth((m) => addMonths(m, 1).getTime())}
+        onClick={() => setOffset((o) => o + 1)}
         className="grid size-11 place-items-center rounded-full hover:bg-surface-2 disabled:opacity-30"
       >
         <ChevronRight size={20} />
@@ -155,7 +170,13 @@ export function AnalyticsPage() {
         </div>
 
         <div className="flex flex-col gap-5">
-          <MonthlyChart key={selId ?? 'all'} txs={ownTxs} rates={rates} now={now} />
+          <MonthlyChart
+            key={selId ?? 'all'}
+            txs={ownTxs}
+            rates={rates}
+            now={now}
+            startDay={startDay}
+          />
           <BalanceChart accounts={accounts} total={total} txs={txs} rates={rates} now={now} />
           {!selId && <NetWorthChart />}
         </div>

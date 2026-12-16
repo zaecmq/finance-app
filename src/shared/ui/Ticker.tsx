@@ -1,3 +1,4 @@
+import { MASK } from './Money'
 import { useEffect, useState } from 'react'
 import { CURRENCIES, decimalsOf, intlLocale } from '../lib/money'
 
@@ -54,8 +55,8 @@ export function Ticker({
   }, [live])
   const v = base + (live ? (perSecond * Math.max(0, now - at)) / 1000 : 0)
   return (
-    <span className={`tabular money ${className}`}>
-      {formatFloat(v, currency, lang, digits, signed)}
+    <span className={`tabular ${className}`}>
+      {hidden ? MASK : formatFloat(v, currency, lang, digits, signed)}
     </span>
   )
 }

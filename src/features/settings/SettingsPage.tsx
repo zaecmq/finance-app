@@ -1,3 +1,6 @@
+import { dfLocale } from '../../shared/lib/dates'
+import { periodContaining } from '../../shared/lib/period'
+import { format } from 'date-fns'
 import {
   Bell,
   CalendarClock,
@@ -14,7 +17,7 @@ import {
   ShieldCheck,
   type LucideIcon,
 } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { setSetting, useSetting } from '../../shared/db/settings'
@@ -274,8 +277,16 @@ export function useMoneySummary() {
 }
 
 function PeriodStart() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const startDay = useSetting('period.startDay')
+  const [today] = useState(() => new Date())
+  const period = periodContaining(today, startDay)
+  const locale = dfLocale(i18n.language)
+  const range =
+    `${format(period.start, 'd MMM', { locale })} – ${format(period.end.getTime() - 86_400_000, 'd MMM', { locale })}`.replace(
+      /\./g,
+      '',
+    )
   const step = (d: number) =>
     void setSetting('period.startDay', Math.min(28, Math.max(1, startDay + d)))
   const btn =
@@ -310,6 +321,9 @@ function PeriodStart() {
           </button>
         </div>
       </Row>
+      <p className="mt-3 text-sm leading-relaxed text-muted">
+        {t('more.periodExplain', { range })}
+      </p>
     </GlassCard>
   )
 }

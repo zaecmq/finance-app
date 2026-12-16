@@ -9,6 +9,7 @@ import { IconBadge } from '../../shared/ui/Field'
 import { formatFloat, Ticker } from '../../shared/ui/Ticker'
 import { useHoldingSheets } from './store'
 import type { HoldingKind } from './types'
+import { Money } from '../../shared/ui/Money'
 
 export const KIND_META: Record<HoldingKind, { icon: LucideIcon; color: string }> = {
   deposit: { icon: Landmark, color: '#8B5CF6' },
@@ -86,10 +87,8 @@ function CryptoRow({ item }: { item: HoldingWithState }) {
         </span>
       </span>
       <span className="shrink-0 text-right">
-        <span className="tabular money block font-semibold">
-          {`${qty} ${h.symbol.toUpperCase()}`}
-        </span>
-        <span className="tabular money block text-sm text-muted">{conv(s.value)}</span>
+        <Money className="tabular block font-semibold">{`${qty} ${h.symbol.toUpperCase()}`}</Money>
+        <Money className="tabular block text-sm text-muted">{conv(s.value)}</Money>
       </span>
     </button>
   )

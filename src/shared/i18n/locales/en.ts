@@ -553,6 +553,8 @@ const en: Messages = {
     categoriesHint: 'Your own categories, subcategories and tags',
     periodStart: 'Financial month starts on',
     periodHint: 'Day of month reports count from',
+    periodExplain:
+      'Your month in the statistics starts on this day: now it is {{range}}. Home insights (spent this month, per day, top categories) and Analytics (months, forecast, where the money went) count this way. Handy to set it to your payday. Up to the 28th, as not every month has 29–31.',
     appearance: 'Appearance',
     theme: 'Theme',
     themeDark: 'Dark',

@@ -56,10 +56,12 @@ export function MonthlyChart({
   txs,
   rates,
   now,
+  startDay = 1,
 }: {
   txs: Transaction[]
   rates: RatesToUAH | undefined
   now: number
+  startDay?: number
 }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
@@ -68,7 +70,10 @@ export function MonthlyChart({
   const count = Number(range) as 6 | 12
   const [table, setTable] = useState(false)
   const [active, setActive] = useState<number | null>(null)
-  const data = useMemo(() => monthly(txs, rates, count, now), [txs, rates, count, now])
+  const data = useMemo(
+    () => monthly(txs, rates, count, now, startDay),
+    [txs, rates, count, now, startDay],
+  )
   const m = (v: number) => <Money>{money(v, lang)}</Money>
   const mon = (ms: number, long = false) =>
     format(ms, long ? 'LLLL yyyy' : 'LLL', { locale: dfLocale(lang) }).replace('.', '')
@@ -247,7 +252,11 @@ function LineCard({
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <p className="font-semibold">{title}</p>
-          {headline && <p className="tabular money text-2xl font-bold">{headline}</p>}
+          {headline && (
+            <p className="tabular text-2xl font-bold">
+              <Money>{headline}</Money>
+            </p>
+          )}
           {sub && <p className="text-sm text-muted">{sub}</p>}
         </div>
         {control && <div className="shrink-0">{control}</div>}
@@ -283,7 +292,7 @@ function LineCard({
                 if (!p) return null
                 return (
                   <TipBox title={day(p.date, true)}>
-                    <span className="tabular money font-semibold">{money(p.value, lang)}</span>
+                    <Money className="tabular font-semibold">{money(p.value, lang)}</Money>
                   </TipBox>
                 )
               }}

@@ -9,12 +9,6 @@ export function useApplyPrefs(): void {
   const theme = usePrefs((s) => s.theme)
   const glass = usePrefs((s) => s.glass)
   const language = usePrefs((s) => s.language)
-  const hideAmounts = usePrefs((s) => s.hideAmounts)
-
-  // hidden sums are blurred by CSS (.money)
-  useEffect(() => {
-    document.documentElement.classList.toggle('amounts-hidden', hideAmounts)
-  }, [hideAmounts])
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: light)')

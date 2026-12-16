@@ -1,3 +1,4 @@
+import { periodContaining } from '../../shared/lib/period'
 import {
   addDays,
   addMonths,
@@ -95,8 +96,10 @@ export function monthly(
   rates: RatesToUAH | undefined,
   count: number,
   now = Date.now(),
+  /** financial month starts on this day (1 = calendar months) */
+  startDay = 1,
 ): MonthPoint[] {
-  const first = addMonths(startOfMonth(now), -(count - 1)).getTime()
+  const first = addMonths(periodContaining(new Date(now), startDay).start, -(count - 1)).getTime()
   const points: MonthPoint[] = Array.from({ length: count }, (_, i) => ({
     month: addMonths(first, i).getTime(),
     income: 0,
@@ -105,9 +108,10 @@ export function monthly(
   }))
   for (const tx of txs) {
     if (!live(tx) || !countsInStats(tx) || tx.date < first || tx.date > now) continue
+    const start = periodContaining(new Date(tx.date), startDay).start
     const i =
-      (new Date(tx.date).getFullYear() - new Date(first).getFullYear()) * 12 +
-      new Date(tx.date).getMonth() -
+      (start.getFullYear() - new Date(first).getFullYear()) * 12 +
+      start.getMonth() -
       new Date(first).getMonth()
     const p = points[i]
     if (!p) continue
@@ -193,9 +197,12 @@ export function forecastMonthEnd(p: {
   loans: Loan[]
   rates: RatesToUAH | undefined
   now?: number
+  /** financial month starts on this day (1 = calendar month) */
+  startDay?: number
 }): Forecast {
   const now = p.now ?? Date.now()
-  const end = endOfMonth(now).getTime()
+  // last moment of the current (financial) month
+  const end = periodContaining(new Date(now), p.startDay ?? 1).end.getTime() - 1
   let regular = 0
   let income = 0
   for (const r of p.recurring) {

@@ -1,14 +1,13 @@
 import type { ReactNode } from 'react'
+import { usePrefs } from '../prefs/store'
 
-/** What a hidden sum looks like inside a sentence or a toast (where it cannot be blurred). */
-export const MASK = '••••'
+/** What a hidden sum looks like (tap on the balance hides / shows all sums). */
+export const MASK = '∗∗∗∗'
 
-/**
- * A sum on screen. While amounts are hidden (tap on the balance) it stays in place but
- * is blurred like frosted glass — see `html.amounts-hidden .money` in index.css.
- */
+/** A sum on screen: replaced by stars while amounts are hidden. */
 export function Money({ children, className }: { children: ReactNode; className?: string }) {
-  return <span className={className ? `money ${className}` : 'money'}>{children}</span>
+  const hide = usePrefs((s) => s.hideAmounts)
+  return <span className={className}>{hide ? MASK : children}</span>
 }
 
 /** For text that is a plain string (sentences, toasts, aria labels). */
