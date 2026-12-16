@@ -14,11 +14,13 @@ import {
   Minus,
   Palette,
   Plus,
+  Sparkles,
   ShieldCheck,
   type LucideIcon,
 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { offlineVoiceStatus, speechSupported } from '../voice/useSpeech'
+import { AiSection } from '../ai/AiSection'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { setSetting, useSetting } from '../../shared/db/settings'
@@ -37,10 +39,11 @@ import { RatesSection } from '../rates/RatesSection'
 import { RemindersSection } from '../reminders/RemindersSection'
 import { SecuritySection } from '../security/SecuritySection'
 
-type SectionId = 'appearance' | 'reminders' | 'security' | 'data' | 'about'
+type SectionId = 'appearance' | 'ai' | 'reminders' | 'security' | 'data' | 'about'
 
 const META: Record<SectionId, { icon: LucideIcon; color: string }> = {
   appearance: { icon: Palette, color: '#A78BFA' },
+  ai: { icon: Sparkles, color: '#C084FC' },
   reminders: { icon: Bell, color: '#F472B6' },
   security: { icon: Lock, color: '#22C55E' },
   data: { icon: DatabaseBackup, color: '#38BDF8' },
@@ -92,6 +95,7 @@ function SettingsHub() {
   const { theme, language, glass } = usePrefs()
   const reminders = useSetting('reminders.enabled')
   const pin = useSetting('security.pin')
+  const aiOn = !!useSetting('secrets')['ai.gemini']
   const lastBackup = useSetting('backup.lastExportAt')
   const themeName = {
     dark: t('more.themeDark'),
@@ -114,6 +118,11 @@ function SettingsHub() {
                 langName,
                 glass ? t('settings.glassOn') : t('settings.glassOff'),
               ].join(' · ')}
+            />
+            <NavRow
+              id="ai"
+              title={t('ai.title')}
+              value={aiOn ? t('settings.on') : t('settings.off')}
             />
           </GlassCard>
         </section>
@@ -161,6 +170,7 @@ function SettingsSection({ id }: { id: SectionId }) {
   const { t } = useTranslation()
   const title = {
     appearance: t('settings.appearance'),
+    ai: t('ai.title'),
     reminders: t('reminders.title'),
     security: t('security.pin'),
     data: t('settings.data'),
@@ -175,6 +185,7 @@ function SettingsSection({ id }: { id: SectionId }) {
             <VoiceOffline />
           </>
         )}
+        {id === 'ai' && <AiSection />}
         {id === 'reminders' && <RemindersSection bare />}
         {id === 'security' && <SecuritySection bare />}
         {id === 'data' && (

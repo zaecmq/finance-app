@@ -15,6 +15,7 @@ import { useAutoRecurring } from '../features/payments/useAutoRecurring'
 import { useMonoAutoSync } from '../features/monobank/useMonoAutoSync'
 import { useReminders } from '../features/reminders/useReminders'
 import { QuickSheet } from '../features/quick/QuickSheet'
+import { AssistantSheet } from '../features/assistant/AssistantSheet'
 import { DebugOverlay } from '../shared/ui/DebugOverlay'
 import { ToastHost } from '../shared/ui/Toast'
 import { NAV_ITEMS } from './nav'
@@ -126,6 +127,7 @@ export function AppShell() {
       <HoldingForm />
       <TopUpSheet />
       <QuickSheet />
+      <AssistantSheet />
       <RecurringForm />
       <DebtDetails />
       <DebtForm />

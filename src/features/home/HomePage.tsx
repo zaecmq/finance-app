@@ -46,6 +46,7 @@ import { speechSupported } from '../voice/useSpeech'
 import { AccountPickerSheet } from '../transactions/AccountSwitch'
 import { TransactionRow } from '../transactions/TransactionList'
 import { Money, maskText } from '../../shared/ui/Money'
+import { HomeHare } from '../hare/HomeHare'
 
 const seeAll = 'text-sm font-medium text-lavender'
 
@@ -115,13 +116,14 @@ export function HomePage() {
         </div>
 
         {/* Balance + actions */}
-        <section className="flex flex-col items-center pt-4 pb-1 text-center lg:col-span-2 lg:pt-6">
-          <div className="mb-1 flex items-center gap-1 text-sm text-muted">
+        <section className="relative flex flex-col items-center pt-4 pb-1 text-center lg:col-span-2 lg:pt-6">
+          <HomeHare rates={rates} />
+          <div className="mb-1 flex max-w-[calc(100%-136px)] items-center gap-1 text-sm text-muted">
             <button
               type="button"
               onClick={() => accounts.length && setPickOpen(true)}
               aria-label={t('home.pickBalance')}
-              className="flex min-h-11 max-w-[70vw] items-center gap-1.5 rounded-full px-2 hover:text-text"
+              className="flex min-h-11 max-w-full items-center gap-1.5 rounded-full px-2 hover:text-text"
             >
               {selected && <IconBadge icon={selected.icon} color={selected.color} size={22} />}
               <span className="truncate">{selected?.name ?? t('home.totalBalance')}</span>

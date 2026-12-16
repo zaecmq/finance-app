@@ -40,6 +40,10 @@ export interface Settings {
   'mono.auto': boolean
   /** Monobank: description → category the user picked (learned from corrections) */
   'mono.rules': Record<string, string>
+  /** AI (Gemini): the model to use (picked automatically, can be changed) */
+  'ai.model': string | null
+  /** AI: the assistant may see my sums (balances, month totals) when I ask it something */
+  'ai.shareNumbers': boolean
   /** Monobank: app accounts that were ever linked (to offer cleaning up after unlinking) */
   'mono.everLinked': string[]
   /** Monobank: what happened on the last syncs (newest first), to understand problems */
@@ -120,6 +124,8 @@ export const SETTING_DEFAULTS: Settings = {
   'mono.rules': {},
   'mono.log': [],
   'mono.everLinked': [],
+  'ai.model': null,
+  'ai.shareNumbers': false,
 }
 
 export async function getSetting<K extends keyof Settings>(key: K): Promise<Settings[K]> {

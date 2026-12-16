@@ -1,0 +1,167 @@
+import { CheckCircle2, ChevronRight, ExternalLink, KeyRound, Trash2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
+import { Hare } from '../hare/Hare'
+import { setSetting, useSetting } from '../../shared/db/settings'
+import { PrimaryButton, TextField } from '../../shared/ui/Field'
+import { GlassCard } from '../../shared/ui/GlassCard'
+import { Switch } from '../../shared/ui/Switch'
+import { toast } from '../../shared/ui/Toast'
+import { readSecret, saveSecret } from '../security/secrets'
+import { AiError, listModels, pickModel, type ModelInfo } from './gemini'
+
+/** the i18n key for an AI error */
+export const aiErrorKey = (e: unknown) =>
+  `ai.err_${e instanceof AiError ? e.kind : 'other'}` as 'ai.err_other'
+
+/** Settings → AI: the Gemini key, the model, what the assistant may see. */
+export function AiSection() {
+  const { t } = useTranslation()
+  const secrets = useSetting('secrets')
+  const model = useSetting('ai.model')
+  const share = useSetting('ai.shareNumbers')
+  const hasKey = !!secrets['ai.gemini']
+  const [key, setKey] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [models, setModels] = useState<ModelInfo[]>([])
+
+  // with a key: load the list of models for the picker
+  useEffect(() => {
+    if (!hasKey) return
+    let alive = true
+    void readSecret('ai.gemini').then(async (k) => {
+      if (!k) return
+      try {
+        const list = await listModels(k)
+        if (alive) setModels(list)
+      } catch {
+        /* offline — the saved model is still used */
+      }
+    })
+    return () => {
+      alive = false
+    }
+  }, [hasKey])
+
+  const connect = async () => {
+    const value = key.trim()
+    if (!value) return
+    setBusy(true)
+    try {
+      const list = await listModels(value)
+      const best = pickModel(list)
+      if (!best) throw new AiError('no models', 'model')
+      await saveSecret('ai.gemini', value)
+      await setSetting('ai.model', best)
+      setModels(list)
+      setKey('')
+      toast(t('ai.connected'))
+    } catch (e) {
+      toast(t(aiErrorKey(e)), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const disconnect = async () => {
+    await saveSecret('ai.gemini', null)
+    await setSetting('ai.model', null)
+    setModels([])
+    toast(t('ai.disconnected'))
+  }
+
+  return (
+    <>
+      <GlassCard className="flex flex-col gap-3">
+        <p className="text-sm leading-relaxed text-muted">{t('ai.intro')}</p>
+        {!hasKey ? (
+          <>
+            <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm text-muted marker:text-lavender">
+              <li>{t('ai.step1')}</li>
+              <li>{t('ai.step2')}</li>
+              <li>{t('ai.step3')}</li>
+            </ol>
+            <a
+              href="https://aistudio.google.com/apikey"
+              target="_blank"
+              rel="noreferrer"
+              className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-surface-2/70 text-sm font-medium text-lavender ring-1 ring-line"
+            >
+              <ExternalLink size={16} aria-hidden />
+              aistudio.google.com
+            </a>
+            <TextField
+              label={t('ai.key')}
+              type="password"
+              autoComplete="off"
+              value={key}
+              onChange={(e) => setKey(e.target.value)}
+              placeholder="AIza…"
+            />
+            <PrimaryButton disabled={busy || !key.trim()} onClick={() => void connect()}>
+              <KeyRound size={18} />
+              {busy ? t('ai.checking') : t('ai.connect')}
+            </PrimaryButton>
+          </>
+        ) : (
+          <>
+            <p className="flex items-center gap-2 font-medium">
+              <CheckCircle2 size={18} className="text-income" aria-hidden />
+              {t('ai.ready')}
+            </p>
+            <label className="flex flex-col gap-1.5 text-sm">
+              <span className="text-muted">{t('ai.model')}</span>
+              <select
+                value={model ?? ''}
+                onChange={(e) => void setSetting('ai.model', e.target.value)}
+                className="min-h-11 w-full rounded-xl bg-surface-2/80 px-3 ring-1 ring-line outline-none focus:ring-2 focus:ring-accent-soft"
+              >
+                {model && !models.some((m) => m.id === model) && (
+                  <option value={model}>{model}</option>
+                )}
+                {models.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label} ({m.id})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              onClick={() => void disconnect()}
+              className="flex min-h-11 items-center gap-2 self-start text-sm font-medium text-expense"
+            >
+              <Trash2 size={16} aria-hidden />
+              {t('ai.disconnect')}
+            </button>
+          </>
+        )}
+      </GlassCard>
+
+      <GlassCard className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="font-medium">{t('ai.share')}</p>
+            <p className="text-sm text-muted">{t('ai.shareHint')}</p>
+          </div>
+          <Switch
+            checked={share}
+            onChange={(v) => void setSetting('ai.shareNumbers', v)}
+            label={t('ai.share')}
+          />
+        </div>
+      </GlassCard>
+
+      <p className="px-1 text-xs leading-relaxed text-muted">{t('ai.privacy')}</p>
+      <Link
+        to="/hare"
+        className="glass flex min-h-14 items-center gap-3 rounded-2xl px-3 hover:bg-surface-2/40"
+      >
+        <Hare reaction="wave" tick={0} size={40} />
+        <span className="flex-1 text-sm font-medium">{t('hare.openGallery')}</span>
+        <ChevronRight size={18} className="text-muted" aria-hidden />
+      </Link>
+    </>
+  )
+}
