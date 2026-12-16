@@ -86,7 +86,10 @@ const en: Messages = {
   },
   accounts: {
     dragHint: 'Drag',
-    reorderHint: 'Hold an account and drag it up or down — the order changes everywhere.',
+    dragToArchive: 'Drag here — to the archive',
+    dropToArchive: 'Release — the account goes to the archive',
+    archivedNamed: '“{{name}}” is archived',
+    reorderHint: 'Hold an account and drag it up or down to reorder. Drop it on the “Archive” zone below to hide it (it is not updated until restored).',
     title: 'Accounts',
     new: 'New account',
     add: 'Add',

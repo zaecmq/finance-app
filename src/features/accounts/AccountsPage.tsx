@@ -9,7 +9,9 @@ import { usePrefs } from '../../shared/prefs/store'
 import { GlassCard, SectionTitle } from '../../shared/ui/GlassCard'
 import { IconBadge, ListRow, PrimaryButton } from '../../shared/ui/Field'
 import { EmptyState, Page } from '../../shared/ui/Page'
-import { WalletCards } from 'lucide-react'
+import { ArchiveRestore, WalletCards } from 'lucide-react'
+import { db } from '../../shared/db/db'
+import { toast } from '../../shared/ui/Toast'
 import { SortableAccounts } from './SortableAccounts'
 
 export function AccountsPage() {
@@ -53,7 +55,14 @@ export function AccountsPage() {
         ) : (
           <>
             <GlassCard padded={false} className="p-2">
-              <SortableAccounts accounts={active} renderRow={row} />
+              <SortableAccounts
+                accounts={active}
+                renderRow={row}
+                onArchive={(a) => {
+                  void db.accounts.update(a.id, { archived: true })
+                  toast(t('accounts.archivedNamed', { name: a.name }))
+                }}
+              />
             </GlassCard>
             {active.length > 1 && (
               <p className="-mt-3 px-2 text-xs text-muted">{t('accounts.reorderHint')}</p>
@@ -76,7 +85,23 @@ export function AccountsPage() {
             </button>
             {showArchived && (
               <GlassCard padded={false} className="p-2 opacity-80">
-                {archived.map((a) => row(a))}
+                {archived.map((a) => (
+                  <div key={a.id} className="flex items-center">
+                    <div className="min-w-0 flex-1">{row(a)}</div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void db.accounts.update(a.id, { archived: false })
+                        toast(t('accounts.restored'))
+                      }}
+                      aria-label={t('accounts.unarchive')}
+                      title={t('accounts.unarchive')}
+                      className="grid size-11 shrink-0 place-items-center rounded-full text-lavender hover:bg-surface-2"
+                    >
+                      <ArchiveRestore size={20} />
+                    </button>
+                  </div>
+                ))}
               </GlassCard>
             )}
           </section>

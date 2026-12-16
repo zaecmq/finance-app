@@ -213,7 +213,13 @@ export async function runSync(
   const state = useMonoSync.getState()
   if (state.running) return
   const token = await readSecret('mono.token')
-  const links = await getSetting('mono.links')
+  // an account moved to the archive is not updated until it is restored
+  const live = new Set(
+    (await db.accounts.toArray()).filter((a) => !a.archived && !a.deletedAt).map((a) => a.id),
+  )
+  const links = Object.fromEntries(
+    Object.entries(await getSetting('mono.links')).filter(([, l]) => live.has(l.accountId)),
+  )
   if (!token || Object.keys(links).length === 0) return
   if (!opts.force && state.finishedAt && Date.now() - state.finishedAt < 5 * 60_000) return
   if (!opts.force && Date.now() < autoHeldUntil) return
@@ -276,7 +282,7 @@ export async function runSync(
           next[monoId] = { ...link, syncedTo: client.fetchedAt, bankBalanceAt: client.fetchedAt }
         }
       }
-      await setSetting('mono.links', next)
+      await setSetting('mono.links', { ...(await getSetting('mono.links')), ...next })
       await log({ at: client.fetchedAt, kind: 'check', changed })
       for (const l of Object.values(next))
         if (l.bankBalance !== undefined) await align(l.accountId, l.bankBalance)

@@ -1,5 +1,6 @@
-import { GripVertical } from 'lucide-react'
-import { Reorder, useDragControls } from 'motion/react'
+import { Archive, GripVertical } from 'lucide-react'
+import { AnimatePresence, motion, Reorder, useDragControls, type PanInfo } from 'motion/react'
+import { createPortal } from 'react-dom'
 import {
   useEffect,
   useRef,
@@ -33,10 +34,25 @@ if (typeof document !== 'undefined')
 export function SortableAccounts({
   accounts,
   renderRow,
+  onArchive,
 }: {
   accounts: Account[]
   renderRow: (a: Account) => ReactNode
+  /** dropped on the "archive" zone that shows up while dragging */
+  onArchive?: (a: Account) => void
 }) {
+  const { t } = useTranslation()
+  const zone = useRef<HTMLDivElement>(null)
+  const [dragging, setDragging] = useState(false)
+  const [over, setOver] = useState(false)
+  const overZone = (info: PanInfo) => {
+    const r = zone.current?.getBoundingClientRect()
+    if (!r) return false
+    // the pointer is in page coordinates
+    const x = info.point.x - window.scrollX
+    const y = info.point.y - window.scrollY
+    return x >= r.left - 8 && x <= r.right + 8 && y >= r.top - 16 && y <= r.bottom + 8
+  }
   const [items, setItems] = useState(accounts)
   const latest = useRef(items)
   useEffect(() => {
@@ -68,12 +84,50 @@ export function SortableAccounts({
           account={a}
           onStart={() => {
             busy.current = true
+            setDragging(true)
           }}
-          onEnd={() => void save()}
+          onMove={(info) => {
+            const o = overZone(info)
+            setOver((prev) => {
+              if (o && !prev) haptic(15)
+              return o
+            })
+          }}
+          onEnd={(info) => {
+            setDragging(false)
+            setOver(false)
+            if (onArchive && overZone(info)) {
+              haptic([10, 40, 10])
+              onArchive(a)
+            }
+            void save()
+          }}
         >
           {renderRow(a)}
         </Row>
       ))}
+      {onArchive &&
+        createPortal(
+          <AnimatePresence>
+            {dragging && (
+              <motion.div
+                ref={zone}
+                initial={{ opacity: 0, y: 24 }}
+                animate={{ opacity: 1, y: 0, scale: over ? 1.04 : 1 }}
+                exit={{ opacity: 0, y: 24 }}
+                className={`fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+96px)] z-40 mx-auto flex min-h-20 max-w-lg items-center justify-center gap-3 rounded-3xl border-2 border-dashed text-sm font-medium backdrop-blur-xl lg:bottom-8 ${
+                  over
+                    ? 'border-accent bg-accent/25 text-text'
+                    : 'border-line bg-surface/85 text-muted'
+                }`}
+              >
+                <Archive size={22} aria-hidden />
+                {over ? t('accounts.dropToArchive') : t('accounts.dragToArchive')}
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body,
+        )}
     </Reorder.Group>
   )
 }
@@ -82,12 +136,14 @@ function Row({
   account,
   children,
   onStart,
+  onMove,
   onEnd,
 }: {
   account: Account
   children: ReactNode
   onStart: () => void
-  onEnd: () => void
+  onMove: (info: PanInfo) => void
+  onEnd: (info: PanInfo) => void
 }) {
   const { t } = useTranslation()
   const controls = useDragControls()
@@ -133,12 +189,13 @@ function Row({
       value={account}
       dragListener={false}
       dragControls={controls}
-      onDragEnd={() => {
+      onDrag={(_, info) => onMove(info)}
+      onDragEnd={(_, info) => {
         dragging = false
         setLifted(false)
         justDragged.current = true
         window.setTimeout(() => (justDragged.current = false), 250)
-        onEnd()
+        onEnd(info)
       }}
       className={`relative flex items-center rounded-2xl select-none ${
         lifted ? 'z-10 bg-surface-2 shadow-xl ring-1 ring-accent/50' : ''
