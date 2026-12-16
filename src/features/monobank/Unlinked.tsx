@@ -1,12 +1,11 @@
-import { Archive, Trash2 } from 'lucide-react'
+import { Archive, Check, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useAccountSheet } from '../../app/nav'
 import { useAccounts, useTransactions } from '../../shared/data/hooks'
 import { db } from '../../shared/db/db'
 import { useSetting } from '../../shared/db/settings'
 import { ConfirmSheet } from '../../shared/ui/Confirm'
-import { IconBadge, ListRow, PrimaryButton } from '../../shared/ui/Field'
+import { IconBadge, PrimaryButton } from '../../shared/ui/Field'
 import { GlassCard, SectionTitle } from '../../shared/ui/GlassCard'
 import { toast } from '../../shared/ui/Toast'
 
@@ -20,8 +19,8 @@ export function Unlinked() {
   const links = useSetting('mono.links')
   const ever = useSetting('mono.everLinked')
   const txs = useTransactions()
-  const showSheet = useAccountSheet((s) => s.show)
   const [confirm, setConfirm] = useState(false)
+  const [picked, setPicked] = useState<Set<string>>(new Set())
 
   const linked = new Set(Object.values(links).map((l) => l.accountId))
   // "was imported": linked before, or (older versions) has only operations that came from the bank
@@ -38,7 +37,8 @@ export function Unlinked() {
   const wasImported = (id: string) => {
     if (ever.includes(id)) return true
     const c = sources.get(id)
-    return !!c && c.bank > 0 && c.other === 0
+    // an empty jar has no operations at all — still one that came from the bank
+    return !c || (c.bank > 0 && c.other === 0)
   }
   const list = accounts.filter(
     (a) =>
@@ -49,10 +49,19 @@ export function Unlinked() {
       wasImported(a.id),
   )
   if (list.length === 0) return null
-  const ids = list.map((a) => a.id)
+  const ids = list.map((a) => a.id).filter((id) => picked.has(id))
+  const allPicked = ids.length === list.length
+  const toggle = (id: string) =>
+    setPicked((p) => {
+      const n = new Set(p)
+      if (n.has(id)) n.delete(id)
+      else n.add(id)
+      return n
+    })
 
   const archive = async () => {
     await db.accounts.where('id').anyOf(ids).modify({ archived: true })
+    setPicked(new Set())
     toast(t('mono.unlinkedArchived', { count: ids.length }))
   }
 
@@ -66,6 +75,7 @@ export function Unlinked() {
         .modify({ deletedAt: now })
     })
     setConfirm(false)
+    setPicked(new Set())
     toast(t('mono.unlinkedDeleted', { count: ids.length }))
   }
 
@@ -74,25 +84,54 @@ export function Unlinked() {
       <SectionTitle>{t('mono.unlinkedTitle')}</SectionTitle>
       <GlassCard className="flex flex-col gap-3">
         <p className="text-sm text-muted">{t('mono.unlinkedHint')}</p>
+        <button
+          type="button"
+          onClick={() => setPicked(allPicked ? new Set() : new Set(list.map((a) => a.id)))}
+          className="min-h-10 self-start text-sm font-medium text-lavender"
+        >
+          {allPicked ? t('mono.unpickAll') : t('mono.pickAll')}
+        </button>
         <div className="-mx-2 flex flex-col">
-          {list.map((a) => (
-            <ListRow
-              key={a.id}
-              icon={<IconBadge icon={a.icon} color={a.color} size={36} />}
-              title={a.name}
-              subtitle={a.currency}
-              onClick={() => showSheet(a.id)}
-            />
-          ))}
+          {list.map((a) => {
+            const on = picked.has(a.id)
+            return (
+              <button
+                key={a.id}
+                type="button"
+                role="checkbox"
+                aria-checked={on}
+                onClick={() => toggle(a.id)}
+                className={`flex min-h-14 w-full items-center gap-3 rounded-2xl px-2 py-2 text-left transition-colors ${
+                  on ? 'bg-accent/12' : 'hover:bg-surface-2/50'
+                }`}
+              >
+                <span
+                  className={`grid size-6 shrink-0 place-items-center rounded-lg ring-2 transition-colors ${
+                    on ? 'bg-accent text-white ring-accent' : 'ring-line'
+                  }`}
+                  aria-hidden
+                >
+                  {on && <Check size={16} strokeWidth={3} />}
+                </span>
+                <IconBadge icon={a.icon} color={a.color} size={36} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{a.name}</span>
+                  <span className="block text-sm text-muted">{a.currency}</span>
+                </span>
+              </button>
+            )
+          })}
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <PrimaryButton tone="ghost" onClick={() => void archive()}>
+          <PrimaryButton tone="ghost" disabled={ids.length === 0} onClick={() => void archive()}>
             <Archive size={18} />
             {t('mono.unlinkedArchive')}
+            {ids.length > 0 && ` (${ids.length})`}
           </PrimaryButton>
-          <PrimaryButton tone="danger" onClick={() => setConfirm(true)}>
+          <PrimaryButton tone="danger" disabled={ids.length === 0} onClick={() => setConfirm(true)}>
             <Trash2 size={18} />
             {t('common.delete')}
+            {ids.length > 0 && ` (${ids.length})`}
           </PrimaryButton>
         </div>
       </GlassCard>
@@ -104,7 +143,12 @@ export function Unlinked() {
         danger
         onConfirm={() => void remove()}
       >
-        {t('mono.unlinkedDeleteText', { names: list.map((a) => a.name).join(', ') })}
+        {t('mono.unlinkedDeleteText', {
+          names: list
+            .filter((a) => picked.has(a.id))
+            .map((a) => a.name)
+            .join(', '),
+        })}
       </ConfirmSheet>
     </section>
   )
