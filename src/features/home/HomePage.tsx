@@ -47,6 +47,7 @@ import { AccountPickerSheet } from '../transactions/AccountSwitch'
 import { TransactionRow } from '../transactions/TransactionList'
 import { Money, maskText } from '../../shared/ui/Money'
 import { HomeHare } from '../hare/HomeHare'
+import { ChibiStrip } from '../chibi/ChibiStrip'
 
 const seeAll = 'text-sm font-medium text-lavender'
 
@@ -73,6 +74,7 @@ export function HomePage() {
   const tags = useTags()
   const catName = useCategoryName()
   const balances = useBalances(allAccounts, txs)
+  const chibiOn = usePrefs((s) => s.chibi)
   const { rates } = useRates()
   const [includeOpen, setIncludeOpen] = useState(false)
   const [pickOpen, setPickOpen] = useState(false)
@@ -172,7 +174,12 @@ export function HomePage() {
               options={displayCurrencies.map((c) => ({ value: c, label: c }))}
             />
           </div>
-          <div className="mt-7 flex gap-6 sm:gap-10">
+          {chibiOn && (
+            <div className="mt-3 w-full max-w-md">
+              <ChibiStrip />
+            </div>
+          )}
+          <div className={`${chibiOn ? 'mt-3' : 'mt-7'} flex gap-6 sm:gap-10`}>
             <RoundAction
               icon={ArrowUpRight}
               label={t('actions.expense')}

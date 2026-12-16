@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { DISPLAY_CURRENCIES } from '../lib/money'
+import type { SkinId } from '../../features/chibi/sprites'
 import { accentColors, contrastOn, type AccentId, type BackgroundMode } from './palette'
 
 export type ThemeMode = 'dark' | 'light' | 'system'
@@ -25,6 +26,9 @@ interface PrefsState {
   background: BackgroundMode
   /** buttons and bars as a two-colour gradient */
   gradient: boolean
+  /** the pixel chibi on Home */
+  chibi: boolean
+  chibiSkin: SkinId
   hideAmounts: boolean
   /** currency of totals; one of displayCurrencies */
   displayCurrency: string
@@ -40,6 +44,8 @@ interface PrefsState {
   setAccent: (a: AccentId, custom?: string) => void
   setBackground: (b: BackgroundMode) => void
   setGradient: (g: boolean) => void
+  setChibi: (on: boolean) => void
+  setChibiSkin: (s: SkinId) => void
   toggleHideAmounts: () => void
   setDisplayCurrency: (c: string) => void
   setDisplayCurrencies: (list: string[]) => void
@@ -60,6 +66,8 @@ export const usePrefs = create<PrefsState>()(
       accentContrast: '#ffffff',
       background: 'glow',
       gradient: false,
+      chibi: true,
+      chibiSkin: 'hare',
       hideAmounts: false,
       displayCurrency: 'UAH',
       displayCurrencies: [...DISPLAY_CURRENCIES],
@@ -80,6 +88,8 @@ export const usePrefs = create<PrefsState>()(
         }),
       setBackground: (background) => set({ background }),
       setGradient: (gradient) => set({ gradient }),
+      setChibi: (chibi) => set({ chibi }),
+      setChibiSkin: (chibiSkin) => set({ chibiSkin }),
       toggleHideAmounts: () => set((s) => ({ hideAmounts: !s.hideAmounts })),
       setDisplayCurrency: (displayCurrency) => set({ displayCurrency }),
       setDisplayCurrencies: (displayCurrencies) =>

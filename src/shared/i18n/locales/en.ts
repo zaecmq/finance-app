@@ -1095,6 +1095,19 @@ const en: Messages = {
     stale: 'The PIN was changed — unlock with the PIN and turn fingerprint login on again',
     redo: 'PIN changed. Turn fingerprint login on again',
   },
+  chibi: {
+    aria: 'Pixel character — tap to make it hop, double-tap to open the assistant',
+    title: 'Character on Home',
+    hint: 'A pixel chibi walks under the balance and reacts to events',
+    skin: 'Who',
+    tips: 'Tap — it hops, double-tap — opens the assistant. Reacts to income, big expenses, hidden sums and the assistant’s answers.',
+    skins: {
+      hare: 'Hare',
+      cat: 'Cat',
+      fox: 'Fox',
+      penguin: 'Penguin',
+    },
+  },
   look: {
     accent: 'Colour',
     background: 'Background',

@@ -21,6 +21,7 @@ export function HomeHare({ rates }: { rates: RatesToUAH | undefined }) {
   const { t } = useTranslation()
   const { reaction, tick, react } = useHare()
   const hideAmounts = usePrefs((s) => s.hideAmounts)
+  const chibiOn = usePrefs((s) => s.chibi)
   const showAssistant = useAssistant((s) => s.show)
   const [mountedAt] = useState(() => Date.now())
   const [night] = useState(() => new Date().getHours() < 6)
@@ -50,8 +51,9 @@ export function HomeHare({ rates }: { rates: RatesToUAH | undefined }) {
     if (!hideAmounts) react('happy', 1800)
   }, [hideAmounts, react])
 
-  let shown: Reaction = reaction
-  if (reaction === 'idle') {
+  // with the chibi on, it plays the reactions; the face only closes its eyes / dozes
+  let shown: Reaction = chibiOn ? 'idle' : reaction
+  if (shown === 'idle') {
     if (hideAmounts) shown = 'shy'
     else if (night) shown = 'sleepy'
   }
@@ -68,7 +70,7 @@ export function HomeHare({ rates }: { rates: RatesToUAH | undefined }) {
       title={t('hare.tapHint')}
       className="absolute top-0 left-0 z-10 rounded-3xl p-0.5"
     >
-      <Hare reaction={shown} tick={tick} size={54} />
+      <Hare reaction={shown} tick={chibiOn ? 0 : tick} size={50} face />
     </motion.button>
   )
 }

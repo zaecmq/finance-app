@@ -28,8 +28,11 @@ export function Hare({
   tick = 0,
   size = 72,
   className,
+  face = false,
 }: {
   reaction: Reaction
+  /** only the head (the assistant's avatar) */
+  face?: boolean
   /** changes when the same reaction should play again */
   tick?: number
   size?: number
@@ -126,14 +129,14 @@ export function Hare({
 
   return (
     <motion.svg
-      viewBox="0 0 120 150"
+      viewBox={face ? '8 -6 104 110' : '0 0 120 150'}
       width={size}
-      height={size * 1.25}
+      height={face ? size * (110 / 104) : size * 1.25}
       className={className}
       role="img"
       aria-hidden
       key={tick}
-      style={{ overflow: 'visible' }}
+      style={{ overflow: face ? 'hidden' : 'visible' }}
     >
       <motion.g animate={body}>
         {/* ears (rotate around their base) */}

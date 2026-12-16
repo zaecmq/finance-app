@@ -23,6 +23,7 @@ import { offlineVoiceStatus, speechSupported } from '../voice/useSpeech'
 import { AiSection } from '../ai/AiSection'
 import { useTranslation } from 'react-i18next'
 import { LookSection } from './LookSection'
+import { CharacterSection } from '../chibi/CharacterSection'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { setSetting, useSetting } from '../../shared/db/settings'
 import { APP_PHASE, APP_VERSION } from '../../shared/config'
@@ -183,6 +184,7 @@ function SettingsSection({ id }: { id: SectionId }) {
         {id === 'appearance' && (
           <>
             <Appearance />
+            <CharacterSection />
             <VoiceOffline />
           </>
         )}
