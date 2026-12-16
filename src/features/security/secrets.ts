@@ -7,7 +7,7 @@ import { getSetting, setSetting, type SecretBox } from '../../shared/db/settings
  * Honest limit: this protects against casual access, not against someone with full control
  * of an unlocked device.
  */
-export type SecretName = 'mono.token' | 'ai.gemini'
+export type SecretName = 'mono.token' | 'ai.gemini' | 'bingx.key' | 'bingx.secret' | 'finnhub.key'
 
 const ITERATIONS = 150_000
 let sessionPin: string | null = null

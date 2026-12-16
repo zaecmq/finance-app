@@ -52,6 +52,8 @@ const ROUTES: Partial<Record<AssistantAction, string>> = {
   open_wishlist: '/wishlist',
   open_money: '/money',
   open_monobank: '/monobank',
+  open_bingx: '/bingx',
+  open_markets: '/markets',
   open_ai_settings: '/settings/ai',
   open_security: '/settings/security',
   open_data: '/settings/data',

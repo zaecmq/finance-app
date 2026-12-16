@@ -6,6 +6,7 @@ import { decimalsOf } from '../../shared/lib/money'
 import { rateOf, type RatesToUAH } from '../../shared/lib/rates'
 import { computeHolding, type HoldingState } from './calc'
 import type { Holding } from './types'
+import { fetchStockQuotes, type Quote } from './stockPrices'
 
 const EMPTY: Holding[] = []
 
@@ -64,16 +65,31 @@ export async function refreshPrices(ids: string[]): Promise<void> {
   if (!ids.length || st.loading || Date.now() - st.last < 15_000) return
   usePriceStatus.setState({ loading: true, error: null, last: Date.now() })
   try {
-    const url = `${PRICE_URL}?ids=${encodeURIComponent(ids.join(','))}&vs_currencies=usd&include_24hr_change=true`
-    const res = await fetch(url, { cache: 'no-store' })
-    if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    const json = (await res.json()) as Record<string, { usd?: number; usd_24h_change?: number }>
+    // coins → CoinGecko; shares ("stk:…") → their own source
+    const coins = ids.filter((id) => !id.startsWith('stk:'))
+    const stocks = ids.filter((id) => id.startsWith('stk:') && !id.startsWith('stk:manual:'))
+    const [json, quotes] = await Promise.all([
+      coins.length
+        ? fetch(
+            `${PRICE_URL}?ids=${encodeURIComponent(coins.join(','))}&vs_currencies=usd&include_24hr_change=true`,
+            { cache: 'no-store' },
+          ).then(async (res) => {
+            if (!res.ok) throw new Error(`HTTP ${res.status}`)
+            return (await res.json()) as Record<string, { usd?: number; usd_24h_change?: number }>
+          })
+        : Promise.resolve({} as Record<string, { usd?: number; usd_24h_change?: number }>),
+      stocks.length ? fetchStockQuotes(stocks) : Promise.resolve({} as Record<string, Quote>),
+    ])
     const old = (await db.ratesCache.get(PRICE_KEY))?.data as PriceCache | undefined
     const prices: Record<string, number> = { ...(old?.prices ?? {}) }
     const changes: Record<string, number> = { ...(old?.changes ?? {}) }
     for (const [id, v] of Object.entries(json)) {
       if (typeof v?.usd === 'number') prices[id] = v.usd
       if (typeof v?.usd_24h_change === 'number') changes[id] = v.usd_24h_change
+    }
+    for (const [id, q] of Object.entries(quotes)) {
+      prices[id] = q.price
+      if (q.change !== undefined) changes[id] = q.change
     }
     await db.ratesCache.put({ key: PRICE_KEY, data: { prices, changes }, fetchedAt: Date.now() })
     usePriceStatus.setState({ loading: false })
@@ -96,7 +112,9 @@ export function useCryptoPrices(ids: string[]) {
       void db.ratesCache.get(PRICE_KEY).then((r) => {
         const have = (r?.data as PriceCache | undefined)?.prices ?? {}
         const stale = !r || Date.now() - r.fetchedAt > PRICE_MAX_AGE
-        if (stale || list.some((id) => have[id] === undefined)) void refreshPrices(list)
+        const live = list.filter((id) => !id.startsWith('stk:manual:'))
+        if (live.length && (stale || live.some((id) => have[id] === undefined)))
+          void refreshPrices(live)
       })
     }
     tick()

@@ -5,6 +5,7 @@ import { haptic } from '../shared/lib/haptic'
 import { AccountForm } from '../features/accounts/AccountForm'
 import { HoldingDetails } from '../features/savings/HoldingDetails'
 import { HoldingForm } from '../features/savings/HoldingForm'
+import { StockForm } from '../features/savings/StockForm'
 import { TopUpSheet } from '../features/savings/TopUpSheet'
 import { useNetWorthSnapshot } from '../features/savings/useNetWorthSnapshot'
 import { TransactionSheet } from '../features/transactions/TransactionSheet'
@@ -125,6 +126,7 @@ export function AppShell() {
       <AccountForm />
       <HoldingDetails />
       <HoldingForm />
+      <StockForm />
       <TopUpSheet />
       <QuickSheet />
       <AssistantSheet />

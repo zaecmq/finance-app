@@ -44,6 +44,8 @@ export interface Settings {
   'ai.model': string | null
   /** AI: the assistant may see my sums (balances, month totals) when I ask it something */
   'ai.shareNumbers': boolean
+  /** BingX: address of the user's own Cloudflare Worker that passes requests to the exchange */
+  'bingx.proxy': string | null
   /** Monobank: app accounts that were ever linked (to offer cleaning up after unlinking) */
   'mono.everLinked': string[]
   /** Monobank: what happened on the last syncs (newest first), to understand problems */
@@ -126,6 +128,7 @@ export const SETTING_DEFAULTS: Settings = {
   'mono.everLinked': [],
   'ai.model': null,
   'ai.shareNumbers': false,
+  'bingx.proxy': null,
 }
 
 export async function getSetting<K extends keyof Settings>(key: K): Promise<Settings[K]> {

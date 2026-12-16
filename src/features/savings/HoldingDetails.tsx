@@ -1,7 +1,8 @@
 import { format } from 'date-fns'
-import { Archive, ArchiveRestore, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { Archive, ArchiveRestore, CandlestickChart, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router-dom'
 import { db } from '../../shared/db/db'
 import { dfLocale } from '../../shared/lib/dates'
 import { intlLocale } from '../../shared/lib/money'
@@ -11,12 +12,14 @@ import { IconBadge, PrimaryButton } from '../../shared/ui/Field'
 import { Sheet } from '../../shared/ui/Sheet'
 import { formatFloat, Ticker } from '../../shared/ui/Ticker'
 import { toast } from '../../shared/ui/Toast'
-import { CoinBadge, KIND_META, relativeDay } from './HoldingCard'
+import { CoinBadge, KIND_META, relativeDay, unitOf } from './HoldingCard'
+import { ExchangeDetails } from '../bingx/ExchangeDetails'
+import { tvSymbolFor } from '../markets/symbols'
 import { useHoldingStates, useNow } from './hooks'
 import { bondLots } from './calc'
 import { cryptoLots, withBondLots, withCryptoLots } from './stack'
 import { useHoldingSheets } from './store'
-import type { Holding } from './types'
+import { isStock, type Holding } from './types'
 import { Money } from '../../shared/ui/Money'
 
 function Stat({ label, children }: { label: string; children: ReactNode }) {
@@ -32,12 +35,15 @@ export function HoldingDetails() {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const hide = usePrefs((s) => s.hideAmounts)
-  const { detailsId, closeDetails, edit, topUp } = useHoldingSheets()
+  const { detailsId, closeDetails, edit, editStock, topUp } = useHoldingSheets()
   const now = useNow(5000)
   const { items } = useHoldingStates(now)
   const item = items.find((x) => x.holding.id === detailsId)
   const [confirm, setConfirm] = useState(false)
+  const navigate = useNavigate()
 
+  if (item?.holding.kind === 'exchange')
+    return <ExchangeDetails item={item} onClose={closeDetails} />
   if (!item)
     return (
       <Sheet open={false} onClose={closeDetails} title="">
@@ -45,7 +51,8 @@ export function HoldingDetails() {
       </Sheet>
     )
   const { holding: h, state: s } = item
-  const cur = h.kind === 'crypto' ? 'USD' : h.currency
+  const cur = h.currency
+  const chart = h.kind === 'crypto' ? tvSymbolFor(h) : null
   const m = (v: number, signed = false) => <Money>{formatFloat(v, cur, lang, 2, signed)}</Money>
   const date = (ms: number) => format(ms, 'd MMM yyyy', { locale: dfLocale(lang) })
 
@@ -65,7 +72,7 @@ export function HoldingDetails() {
         <div className="flex flex-col gap-4">
           <div className="flex items-center gap-3">
             {h.kind === 'crypto' ? (
-              <CoinBadge symbol={h.symbol} size={48} />
+              <CoinBadge symbol={h.symbol} size={48} stock={isStock(h)} />
             ) : (
               <IconBadge icon={KIND_META[h.kind].icon} color={KIND_META[h.kind].color} size={48} />
             )}
@@ -80,7 +87,7 @@ export function HoldingDetails() {
                 className="block text-3xl font-bold tracking-tight"
               />
               <p className="truncate text-sm text-muted">
-                {t(`savings.kinds.${h.kind}`)}
+                {isStock(h) ? t('savings.kinds.stock') : t(`savings.kinds.${h.kind}`)}
                 {h.platform ? ` · ${h.platform}` : ''}
                 {h.kind === 'bond' && h.isin ? ` · ${h.isin}` : ''}
               </p>
@@ -102,7 +109,7 @@ export function HoldingDetails() {
                   )}
                 </Stat>
                 <Stat label={t('savings.d.quantity')}>
-                  {h.quantity} {h.symbol.toUpperCase()}
+                  {h.quantity} {unitOf(h.symbol)}
                 </Stat>
                 <Stat label={t('savings.d.invested')}>
                   {m(s.invested)}
@@ -223,7 +230,7 @@ export function HoldingDetails() {
               title = t('savings.d.purchases')
               rows = lots.map((l, i) => ({
                 key: String(i),
-                left: `${Number(l.qty).toLocaleString(intlLocale(lang), { maximumFractionDigits: 8 })} ${h.symbol.toUpperCase()}`,
+                left: `${Number(l.qty).toLocaleString(intlLocale(lang), { maximumFractionDigits: 8 })} ${unitOf(h.symbol)}`,
                 right: formatFloat(l.cost * 100, 'USD', lang, 2),
                 onDelete:
                   lots.length > 1
@@ -304,6 +311,19 @@ export function HoldingDetails() {
             )
           })()}
 
+          {chart && (
+            <PrimaryButton
+              tone="ghost"
+              onClick={() => {
+                closeDetails()
+                setTimeout(() => navigate(`/markets?s=${encodeURIComponent(chart)}`), 300)
+              }}
+            >
+              <CandlestickChart size={18} />
+              {t('markets.chart')}
+            </PrimaryButton>
+          )}
+
           {!s.matured && (
             <PrimaryButton onClick={() => topUp(h.id)}>
               <Plus size={18} />
@@ -314,7 +334,7 @@ export function HoldingDetails() {
           )}
 
           <div className="grid grid-cols-3 gap-2">
-            <PrimaryButton tone="ghost" onClick={() => edit(h.id)}>
+            <PrimaryButton tone="ghost" onClick={() => (isStock(h) ? editStock(h.id) : edit(h.id))}>
               <Pencil size={16} />
               <span className="text-sm">{t('savings.d.edit')}</span>
             </PrimaryButton>

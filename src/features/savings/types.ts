@@ -1,6 +1,6 @@
 import type { BaseEntity } from '../../shared/db/types'
 
-export type HoldingKind = 'deposit' | 'bond' | 'earn' | 'crypto'
+export type HoldingKind = 'deposit' | 'bond' | 'earn' | 'crypto' | 'exchange'
 
 interface HoldingBase extends BaseEntity {
   kind: HoldingKind
@@ -87,11 +87,19 @@ export interface EarnHolding extends HoldingBase {
   topUps?: TopUp[]
 }
 
-/** A coin in the crypto portfolio, priced live. */
+/**
+ * A coin in the crypto portfolio, priced live — or a share / ETF (market: 'stock').
+ * Shares reuse everything coins have (purchases, average price, P&L); only the price
+ * source differs, encoded in `coinId` as "stk:<source>:<symbol>" (see stockKey()).
+ */
 export interface CryptoHolding extends HoldingBase {
   kind: 'crypto'
-  /** CoinGecko coin id, e.g. "bitcoin" */
+  /** CoinGecko coin id, e.g. "bitcoin"; for shares "stk:finnhub:AAPL" / "stk:bingx:AAPLX-USDT" / "stk:manual:AAPL" */
   coinId: string
+  /** 'stock' for shares / ETFs; missing = a coin */
+  market?: 'crypto' | 'stock'
+  /** shares priced by hand: the last price in USD */
+  manualPrice?: number
   symbol: string
   /** decimal string to keep precision, e.g. "0.01534" */
   quantity: string
@@ -108,7 +116,39 @@ export interface CryptoLot {
   cost: number
 }
 
-export type Holding = DepositHolding | BondHolding | EarnHolding | CryptoHolding
+/** A whole crypto-exchange account (BingX), synced through its API. Value in USD (USDT). */
+export interface ExchangeHolding extends HoldingBase {
+  kind: 'exchange'
+  exchange: 'bingx'
+  /** total in USD cents */
+  value: number
+  /** what I put in, USD cents (entered by hand, optional) → P&L */
+  invested?: number
+  /** by account inside the exchange (spot, futures, earn…) */
+  parts: { type: string; usd: number }[]
+  /** coins on the spot and funding accounts */
+  assets: { asset: string; qty: number; usd: number | null; where: 'spot' | 'fund' }[]
+  /** open perpetual futures positions */
+  positions: {
+    symbol: string
+    side: string
+    qty: number
+    entry: number
+    pnl: number
+    leverage: number
+    liq: number | null
+  }[]
+  syncedAt: number
+  /** last sync problem, if any */
+  error?: string | null
+}
+
+export type Holding = DepositHolding | BondHolding | EarnHolding | CryptoHolding | ExchangeHolding
+
+export type StockSource = 'finnhub' | 'bingx' | 'manual'
+export const stockKey = (source: StockSource, symbol: string) => `stk:${source}:${symbol}`
+export const isStock = (h: Holding): h is CryptoHolding =>
+  h.kind === 'crypto' && h.market === 'stock'
 
 export interface NetWorthSnapshot {
   /** yyyy-MM-dd */

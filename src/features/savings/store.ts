@@ -8,6 +8,12 @@ interface HoldingSheets {
   detailsId: string | null
   /** "top up" (deposit/Earn) or "buy more" (crypto/bonds) for this holding */
   topUpId: string | null
+  /** shares / ETFs have their own form */
+  stockOpen: boolean
+  stockEditId: string | null
+  addStock: () => void
+  editStock: (id: string) => void
+  closeStock: () => void
   add: (kind?: HoldingKind) => void
   edit: (id: string) => void
   closeForm: () => void
@@ -23,6 +29,11 @@ export const useHoldingSheets = create<HoldingSheets>((set) => ({
   kind: null,
   detailsId: null,
   topUpId: null,
+  stockOpen: false,
+  stockEditId: null,
+  addStock: () => set({ stockOpen: true, stockEditId: null, formOpen: false }),
+  editStock: (id) => set({ stockOpen: true, stockEditId: id, detailsId: null }),
+  closeStock: () => set({ stockOpen: false }),
   add: (kind) => set({ formOpen: true, editId: null, kind: kind ?? null }),
   edit: (id) => set({ formOpen: true, editId: id, detailsId: null }),
   closeForm: () => set({ formOpen: false }),

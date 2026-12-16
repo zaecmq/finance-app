@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronLeft, FileText, Loader2, Plus, Search, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router-dom'
 import { db } from '../../shared/db/db'
 import { toDateInput } from '../../shared/lib/dates'
 import { intlLocale, parseAmount, toMajor } from '../../shared/lib/money'
@@ -13,7 +14,7 @@ import { Switch } from '../../shared/ui/Switch'
 import { toast } from '../../shared/ui/Toast'
 import { bondCouponDates, bondTotals, formatQty, summarizeLots } from './calc'
 import { addOrStack } from './stack'
-import { KIND_META } from './HoldingCard'
+import { KIND_META, STOCK_META } from './HoldingCard'
 import { searchCoins, useCryptoPrices, type CoinHit } from './hooks'
 import { parseDepositText, pdfToText } from './pdfDeposit'
 import { useHoldingSheets } from './store'
@@ -25,12 +26,14 @@ const PLATFORMS: Record<HoldingKind, string[]> = {
   bond: ['monobank', 'Дія', 'ICU', 'ПриватБанк'],
   earn: ['Binance', 'OKX', 'Bybit', 'WhiteBIT'],
   crypto: ['Binance', 'OKX', 'Bybit', 'WhiteBIT', 'Гаманець'],
+  exchange: ['BingX'],
 }
 const CURS: Record<HoldingKind, string[]> = {
   deposit: ['UAH', 'USD', 'EUR'],
   bond: ['UAH', 'USD', 'EUR'],
   earn: ['USDT', 'USDC', 'USD'],
   crypto: ['USD'],
+  exchange: ['USD'],
 }
 
 const dateFromInput = (s: string) => (s ? new Date(`${s}T00:00`).getTime() : NaN)
@@ -135,7 +138,7 @@ function fromHolding(h: Holding): FormState {
       couponDates: h.couponDates.map((d) => format(d, 'dd.MM.yyyy')).join(', '),
       tax: pct(h.taxRate),
     })
-  } else {
+  } else if (h.kind === 'crypto') {
     Object.assign(s, {
       coinId: h.coinId,
       symbol: h.symbol,
@@ -164,7 +167,8 @@ function parseDateList(s: string): number[] | null {
 
 export function HoldingForm() {
   const { t, i18n } = useTranslation()
-  const { formOpen, editId, kind: presetKind, closeForm } = useHoldingSheets()
+  const { formOpen, editId, kind: presetKind, closeForm, addStock } = useHoldingSheets()
+  const navigate = useNavigate()
   const editing = useLiveQuery(() => (editId ? db.holdings.get(editId) : undefined), [editId])
   const [kind, setKind] = useState<HoldingKind | null>(null)
   const [f, setF] = useState<FormState>(() => emptyState('deposit'))
@@ -490,6 +494,38 @@ export function HoldingForm() {
               </span>
             </button>
           ))}
+          {[
+            {
+              id: 'stock',
+              meta: STOCK_META,
+              go: () => addStock(),
+            },
+            {
+              id: 'exchange',
+              meta: KIND_META.exchange,
+              go: () => {
+                closeForm()
+                setTimeout(() => navigate('/bingx'), 300)
+              },
+            },
+          ].map((x) => (
+            <button
+              key={x.id}
+              type="button"
+              onClick={x.go}
+              className="flex flex-col items-start gap-3 rounded-3xl bg-surface-2/60 p-4 text-left ring-1 ring-line hover:bg-surface-2"
+            >
+              <IconBadge icon={x.meta.icon} color={x.meta.color} size={44} />
+              <span>
+                <span className="block font-semibold">
+                  {t(`savings.kinds.${x.id}` as 'savings.kinds.stock')}
+                </span>
+                <span className="block text-xs text-muted">
+                  {t(`savings.kindHints.${x.id}` as 'savings.kindHints.stock')}
+                </span>
+              </span>
+            </button>
+          ))}
         </div>
       )
     }
@@ -688,7 +724,7 @@ export function HoldingForm() {
           label={t('savings.form.name')}
           value={f.name}
           onChange={(e) => set({ name: e.target.value })}
-          placeholder={t(`savings.form.namePh.${kind}`)}
+          placeholder={t(`savings.form.namePh.${kind}` as 'savings.form.namePh.deposit')}
           maxLength={40}
         />
         {chips(

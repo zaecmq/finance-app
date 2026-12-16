@@ -1,5 +1,7 @@
 import {
   CalendarCheck,
+  CandlestickChart,
+  LineChart,
   Coins,
   Gift,
   Landmark,
@@ -77,6 +79,18 @@ export function MorePage() {
               title="Monobank"
               subtitle={t('mono.hint')}
               onClick={() => navigate('/monobank')}
+            />
+            <ListRow
+              icon={icon(CandlestickChart, '#2DD4BF')}
+              title={t('bingx.title')}
+              subtitle={t('more.bingxHint')}
+              onClick={() => navigate('/bingx')}
+            />
+            <ListRow
+              icon={icon(LineChart, '#60A5FA')}
+              title={t('markets.title')}
+              subtitle={t('more.marketsHint')}
+              onClick={() => navigate('/markets')}
             />
             <ListRow
               icon={icon(Coins, '#22C55E')}

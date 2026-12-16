@@ -21,10 +21,14 @@ import { upcomingPayouts } from './calc'
 import { CoinBadge, HoldingCard, KIND_META, relativeDay } from './HoldingCard'
 import { savingsTotals, useHoldingStates, useNow, valueIn } from './hooks'
 import { useHoldingSheets } from './store'
-import type { HoldingKind } from './types'
+import { isStock, type Holding, type HoldingKind } from './types'
+import { syncBingxIfStale } from '../bingx/sync'
 import { Money, maskText } from '../../shared/ui/Money'
 
 const ORDER: HoldingKind[] = ['deposit', 'bond', 'earn', 'crypto']
+/** sections on the page: shares get their own, separate from coins */
+const GROUPS = ['deposit', 'bond', 'earn', 'exchange', 'crypto', 'stock'] as const
+const groupOf = (h: Holding) => (isStock(h) ? 'stock' : h.kind)
 
 export function SavingsPage() {
   const { t, i18n } = useTranslation()
@@ -34,6 +38,8 @@ export function SavingsPage() {
   // one position per coin / bond issue: merge older duplicates
   useEffect(() => {
     void stackDuplicates(db)
+    // the BingX account: fresh numbers when the page opens
+    void syncBingxIfStale()
   }, [])
   const now = useNow(5000)
   const { items, pricesError } = useHoldingStates(now)
@@ -187,8 +193,8 @@ export function SavingsPage() {
           </GlassCard>
         ) : (
           <div className="flex flex-col gap-5">
-            {ORDER.map((k) => {
-              const list = active.filter((x) => x.holding.kind === k)
+            {GROUPS.map((k) => {
+              const list = active.filter((x) => groupOf(x.holding) === k)
               if (!list.length) return null
               return (
                 <section key={k}>
@@ -234,7 +240,7 @@ export function SavingsPage() {
                       >
                         {h &&
                           (h.kind === 'crypto' ? (
-                            <CoinBadge symbol={h.symbol} size={38} />
+                            <CoinBadge symbol={h.symbol} size={38} stock={isStock(h)} />
                           ) : (
                             <IconBadge
                               icon={KIND_META[h.kind].icon}

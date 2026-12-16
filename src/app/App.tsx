@@ -7,6 +7,8 @@ import { PaymentsPage } from '../features/payments/PaymentsPage'
 import { WishlistPage } from '../features/wishlist/WishlistPage'
 import { HareGallery } from '../features/hare/HareGallery'
 import { MonobankPage } from '../features/monobank/MonobankPage'
+import { BingxPage } from '../features/bingx/BingxPage'
+import { MarketsPage } from '../features/markets/MarketsPage'
 import { MoneyPage, SettingsPage } from '../features/settings/SettingsPage'
 import { SavingsPage } from '../features/savings/SavingsPage'
 import { TransactionsPage } from '../features/transactions/TransactionsPage'
@@ -49,6 +51,8 @@ export function App() {
               <Route path="money" element={<MoneyPage />} />
               <Route path="monobank" element={<MonobankPage />} />
               <Route path="hare" element={<HareGallery />} />
+              <Route path="bingx" element={<BingxPage />} />
+              <Route path="markets" element={<MarketsPage />} />
               <Route path="settings" element={<SettingsPage />} />
               <Route path="settings/:section" element={<SettingsPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />

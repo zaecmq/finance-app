@@ -6,6 +6,7 @@ import type {
   CryptoLot,
   DepositHolding,
   EarnHolding,
+  ExchangeHolding,
   Holding,
   TopUp,
 } from './types'
@@ -425,7 +426,8 @@ export function computeCrypto(
   changes?: Record<string, number>,
 ): HoldingState {
   const qty = Number(h.quantity) || 0
-  const price = prices?.[h.coinId]
+  const price =
+    prices?.[h.coinId] ?? (h.manualPrice && h.manualPrice > 0 ? h.manualPrice : undefined)
   const invested = qty * h.avgPrice * 100
   const value = price !== undefined ? qty * price * 100 : invested
   const pnl = value - invested
@@ -463,6 +465,27 @@ export function computeHolding(
       return computeEarn(h, now)
     case 'crypto':
       return computeCrypto(h, prices, changes)
+    case 'exchange':
+      return computeExchange(h)
+  }
+}
+
+/** A synced exchange account: its total is what the exchange reported last time. */
+export function computeExchange(h: ExchangeHolding): HoldingState {
+  const invested = h.invested ?? 0
+  const pnl = h.invested ? h.value - invested : undefined
+  return {
+    value: h.value,
+    invested,
+    accrued: 0,
+    perSecond: 0,
+    paid: 0,
+    earned: pnl ?? 0,
+    next: null,
+    events: [],
+    matured: false,
+    pnl,
+    pnlPct: pnl !== undefined && invested > 0 ? pnl / invested : undefined,
   }
 }
 
