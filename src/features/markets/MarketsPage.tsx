@@ -124,11 +124,10 @@ export function MarketsPage() {
           ))}
         </div>
         {online ? (
-          <div
-            ref={box}
-            className="tradingview-widget-container -mx-4 overflow-hidden sm:mx-0 sm:rounded-3xl"
-            style={{ height }}
-          />
+          // TradingView sets its container to height: 100%, so the fixed height lives one level up
+          <div className="-mx-4 overflow-hidden sm:mx-0 sm:rounded-3xl" style={{ height }}>
+            <div ref={box} className="tradingview-widget-container h-full w-full" />
+          </div>
         ) : (
           <div className="glass flex flex-col items-center gap-2 rounded-3xl p-8 text-center text-muted">
             <WifiOff size={28} aria-hidden />
