@@ -42,6 +42,8 @@ export function buildReminders(p: {
   payouts: (PayoutEvent & { name: string })[]
   /** to skip today's "write down your spending" when something is already written */
   txs: Pick<Transaction, 'date' | 'deletedAt'>[]
+  /** sole trader: unpaid taxes and declarations ahead (texts made by the caller) */
+  fop?: { id: string; date: number; title: string; body: (when: string) => string }[]
   now?: number
 }): ReminderItem[] {
   const now = p.now ?? Date.now()
@@ -122,6 +124,11 @@ export function buildReminders(p: {
         '#/savings',
       )
     }
+
+  if (p.prefs.fop !== false)
+    for (const f of p.fop ?? [])
+      if (f.date >= today)
+        push(`fop:${f.id}`, f.date, { title: f.title, body: f.body(when(f.date)) }, '#/fop')
 
   if (p.prefs.daily) {
     const [hh, mm] = p.prefs.dailyTime.split(':').map(Number)

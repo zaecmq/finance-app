@@ -11,8 +11,8 @@ import { toast } from '../../shared/ui/Toast'
 import type { ReminderPrefs } from './types'
 import { notificationsSupported, registerBackgroundCheck, showNotification } from './useReminders'
 
-type Kind = 'recurring' | 'loans' | 'debts' | 'savings' | 'daily'
-const KINDS: Kind[] = ['recurring', 'loans', 'debts', 'savings', 'daily']
+type Kind = 'recurring' | 'loans' | 'debts' | 'savings' | 'fop' | 'daily'
+const KINDS: Kind[] = ['recurring', 'loans', 'debts', 'savings', 'fop', 'daily']
 
 /** More → Reminders: what to remind about and when, with honest limits of a PWA. */
 export function RemindersSection({ bare }: { bare?: boolean } = {}) {
@@ -26,6 +26,7 @@ export function RemindersSection({ bare }: { bare?: boolean } = {}) {
   )
   const [bg, setBg] = useState<'on' | 'unavailable' | null>(null)
   const [now] = useState(() => Date.now())
+  const fopOn = useSetting('fop').enabled
 
   useEffect(() => {
     if (enabled && perm === 'granted') void registerBackgroundCheck().then(setBg)
@@ -81,11 +82,11 @@ export function RemindersSection({ bare }: { bare?: boolean } = {}) {
         {enabled && (
           <>
             <div className="flex flex-col gap-1">
-              {KINDS.map((k) => (
+              {KINDS.filter((k) => k !== 'fop' || fopOn).map((k) => (
                 <div key={k} className="flex min-h-12 items-center gap-3">
                   <span className="min-w-0 flex-1 text-sm">{t(`reminders.kinds.${k}`)}</span>
                   <Switch
-                    checked={prefs[k]}
+                    checked={prefs[k] ?? true}
                     onChange={(v) => setPrefs({ [k]: v })}
                     label={t(`reminders.kinds.${k}`)}
                   />

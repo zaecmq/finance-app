@@ -1,5 +1,6 @@
 import { format, getISODay, isSameDay, startOfDay } from 'date-fns'
-import { ArrowDownLeft, ArrowUpRight, HandCoins, PiggyBank } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, Briefcase, HandCoins, PiggyBank } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useTxSheet } from '../../app/nav'
@@ -22,6 +23,7 @@ const DOT: Record<PlanItem['kind'], string> = {
   loan: '#94A3B8',
   debt: '#F59E0B',
   savings: 'var(--chart-income)',
+  fop: '#0EA5E9',
 }
 
 /** Month grid: spent per day + dots for planned payments; tap a day to see what's in it. */
@@ -124,6 +126,12 @@ export function CalendarView({
           <span className="size-2 rounded-full" style={{ background: DOT.debt }} />
           {t('analytics.cal.debts')}
         </span>
+        {!!data.fop?.length && (
+          <span className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full" style={{ background: DOT.fop }} />
+            {t('fop.calendar')}
+          </span>
+        )}
       </div>
       {sel && <DayDetails day={sel} txs={txs} />}
     </GlassCard>
@@ -141,6 +149,7 @@ function DayDetails({
   const lang = i18n.language
   const edit = useTxSheet((s) => s.edit)
   const sheets = usePaymentSheets()
+  const navigate = useNavigate()
   const categories = useCategories()
   const accounts = useAccounts()
   const catName = useCategoryName()
@@ -207,6 +216,8 @@ function DayDetails({
             <IconBadge icon={p.icon} color={p.color} size={34} />
           ) : p.kind === 'debt' ? (
             <IconBadge icon={HandCoins} color="#F59E0B" size={34} />
+          ) : p.kind === 'fop' ? (
+            <IconBadge icon={Briefcase} color={DOT.fop} size={34} />
           ) : (
             <IconBadge icon={PiggyBank} color="#00a888" size={34} />
           )
@@ -219,11 +230,16 @@ function DayDetails({
                 ? income
                   ? t('upcoming.waitDebt')
                   : t('upcoming.returnDebt')
-                : t('analytics.cal.payout')
+                : p.kind === 'fop'
+                  ? p.amount
+                    ? t('fop.calendarSub')
+                    : t('fop.calendarDecl')
+                  : t('analytics.cal.payout')
         const open = () => {
           if (p.kind === 'recurring') sheets.editRecurring(p.id)
           else if (p.kind === 'loan') sheets.openLoan(p.id)
           else if (p.kind === 'debt') sheets.openDebt(p.id)
+          else if (p.kind === 'fop') navigate('/fop')
         }
         return (
           <button
@@ -245,7 +261,7 @@ function DayDetails({
               ) : (
                 <ArrowUpRight size={14} aria-hidden />
               )}
-              {m(p.amount, p.currency)}
+              {p.kind === 'fop' && !p.amount ? '' : m(p.amount, p.currency)}
             </span>
           </button>
         )

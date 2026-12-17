@@ -32,6 +32,8 @@ export interface Account extends BaseEntity {
   cashbackMin?: number
   /** cashback: correction so the accrued amount matches the bank (minor units) */
   cashbackAdjust?: number
+  /** a sole trader's (ФОП) account: incomes on it count as business income */
+  isFop?: boolean
   archived: boolean
   order: number
 }
@@ -78,6 +80,11 @@ export interface Transaction extends BaseEntity {
   cashbackFrom?: string
   /** cashback withdrawal: how much was taken off that card's cashback, before tax (its currency) */
   cashbackGross?: number
+  /** ФОП: this income on a ФОП account is not business income (a refund, own money) */
+  fopExclude?: boolean
+  /** ФОП: this expense pays a tax — which one and for which period ('2026-12' / '2026-Q4') */
+  fopTax?: 'ep' | 'vz' | 'esv'
+  fopPeriod?: string
   receiptImage?: Blob
 }
 

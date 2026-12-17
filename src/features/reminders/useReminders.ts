@@ -5,6 +5,9 @@ import { setSetting, useSetting } from '../../shared/db/settings'
 import { useDebts, useLoans, useRecurring } from '../payments/hooks'
 import { useHoldingStates } from '../savings/hooks'
 import { buildReminders, dueReminders, type ReminderTexts } from './build'
+import { formatMoney } from '../../shared/lib/money'
+import { useFop } from '../fop/useFop'
+import { usePeriodLabel } from '../fop/labels'
 
 const SYNC_TAG = 'fin-reminders'
 
@@ -78,7 +81,7 @@ export async function showNotification(title: string, body: string, tag: string,
  * is open (the service worker does the same in the background where the browser allows).
  */
 export function useReminders(): void {
-  const { i18n } = useTranslation()
+  const { t, i18n } = useTranslation()
   const enabled = useSetting('reminders.enabled')
   const prefs = useSetting('reminders.prefs')
   const shown = useSetting('reminders.shown')
@@ -90,6 +93,40 @@ export function useReminders(): void {
   const txs = useTransactions()
   const [now] = useState(() => Date.now())
   const { items } = useHoldingStates(now)
+  const fop = useFop(now)
+  const periodLabel = usePeriodLabel()
+  const fopItems = useMemo(() => {
+    if (!fop.s.enabled) return []
+    const lang = i18n.language
+    return [
+      ...fop.plan.obligations
+        .filter((o) => o.status !== 'paid')
+        .map((o) => ({
+          id: o.id,
+          date: o.due,
+          title: t('fop.remindTax', { tax: t(`fop.kind.${o.kind}`) }),
+          body: (when: string) =>
+            t('fop.remindTaxBody', {
+              amount: formatMoney(o.amount - o.paid, 'UAH', { lang }),
+              period: periodLabel(o),
+              when,
+            }),
+        })),
+      ...fop.plan.declarations.map((d) => ({
+        id: d.id,
+        date: d.due,
+        title: t('fop.remindDecl'),
+        body: (when: string) =>
+          t('fop.remindDeclBody', {
+            what: d.quarter
+              ? t('fop.declQuarter', { period: periodLabel(d) })
+              : t('fop.declYear', { year: d.year }),
+            when,
+          }),
+      })),
+    ]
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- periodLabel follows the language
+  }, [fop, t, i18n.language])
 
   const built = useMemo(() => {
     if (!enabled) return []
@@ -104,8 +141,9 @@ export function useReminders(): void {
         .filter((x) => !x.holding.archived && !x.holding.deletedAt)
         .flatMap(({ holding, state }) => state.events.map((e) => ({ ...e, name: holding.name }))),
       txs,
+      fop: fopItems,
     })
-  }, [enabled, prefs, texts, i18n.language, recurring, loans, debts, items, txs])
+  }, [enabled, prefs, texts, i18n.language, recurring, loans, debts, items, txs, fopItems])
 
   // save the queue when it changes (debounced: typing in forms shouldn't hammer the DB)
   const json = JSON.stringify(built)

@@ -52,6 +52,23 @@ export interface Settings {
   'mono.everLinked': string[]
   /** Monobank: what happened on the last syncs (newest first), to understand problems */
   'mono.log': MonoLogEntry[]
+  /** ФОП (sole trader on the single tax): off unless the user has one */
+  fop: FopSettings
+}
+
+export interface FopSettings {
+  enabled: boolean
+  group: 1 | 2 | 3
+  /** groups 1–2: the monthly single tax set by the local council (kopiyky); null = the maximum */
+  monthlyTax: number | null
+  /** group 3: VAT payer → 3 % instead of 5 % */
+  vat: boolean
+  /** no ЄСВ for oneself (pensioners, those employed elsewhere…) */
+  esvExempt: boolean
+  /** taxes are counted from this moment (ms) — when the user started keeping track here */
+  since: number
+  /** corrections of the year's minimum wage / subsistence minimum (kopiyky), by year */
+  overrides: Record<string, { mzp?: number; pm?: number }>
 }
 
 export type MonoLogEntry =
@@ -141,6 +158,15 @@ export const SETTING_DEFAULTS: Settings = {
   'ai.model': null,
   'ai.shareNumbers': false,
   'bingx.proxy': null,
+  fop: {
+    enabled: false,
+    group: 3,
+    monthlyTax: null,
+    vat: false,
+    esvExempt: false,
+    since: 0,
+    overrides: {},
+  },
 }
 
 export async function getSetting<K extends keyof Settings>(key: K): Promise<Settings[K]> {

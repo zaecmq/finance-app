@@ -1,5 +1,6 @@
 import {
   BadgePercent,
+  Briefcase,
   CalendarCheck,
   CandlestickChart,
   LineChart,
@@ -21,6 +22,7 @@ import { Page } from '../../shared/ui/Page'
 import { useMoneySummary } from '../settings/SettingsPage'
 import { useAssistant } from '../assistant/AssistantSheet'
 import { usePrefs } from '../../shared/prefs/store'
+import { useSetting } from '../../shared/db/settings'
 
 /** "More": the other money sections + a single way into Settings. */
 export function MorePage() {
@@ -29,6 +31,7 @@ export function MorePage() {
   const moneySummary = useMoneySummary()
   const assistantRow = usePrefs((s) => s.assistant && !s.homeHare)
   const showAssistant = useAssistant((s) => s.show)
+  const fopOn = useSetting('fop').enabled
   const icon = (Icon: LucideIcon, color: string) => (
     <span
       className="grid size-10 shrink-0 place-items-center rounded-xl"
@@ -91,6 +94,12 @@ export function MorePage() {
               title={t('cashback.title')}
               subtitle={t('more.cashbackHint')}
               onClick={() => navigate('/cashback')}
+            />
+            <ListRow
+              icon={icon(Briefcase, '#0EA5E9')}
+              title={t('fop.title')}
+              subtitle={fopOn ? t('more.fopHint') : t('more.fopHintOff')}
+              onClick={() => navigate('/fop')}
             />
             <ListRow
               icon={icon(CandlestickChart, '#2DD4BF')}

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { useAccountSheet } from '../../app/nav'
 import { useAccounts, useBalances, useTransactions } from '../../shared/data/hooks'
 import { db } from '../../shared/db/db'
+import { useSetting } from '../../shared/db/settings'
 import type { Account, AccountType, Bank } from '../../shared/db/types'
 import { decimalsOf, parseAmount, toMajor } from '../../shared/lib/money'
 import { ConfirmSheet } from '../../shared/ui/Confirm'
@@ -57,6 +58,8 @@ export function AccountForm() {
   const [iconTouched, setIconTouched] = useState(false)
   const [color, setColor] = useState('#8B5CF6')
   const [includeInTotal, setIncludeInTotal] = useState(true)
+  const [isFop, setIsFop] = useState(false)
+  const fopOn = useSetting('fop').enabled
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   // fill the form when it opens
@@ -74,6 +77,7 @@ export function AccountForm() {
       setIconTouched(true)
       setColor(existing.color)
       setIncludeInTotal(existing.includeInTotal)
+      setIsFop(!!existing.isFop)
     } else if (!editId) {
       setName('')
       setType('bank_card')
@@ -84,6 +88,7 @@ export function AccountForm() {
       setIconTouched(false)
       setColor('#8B5CF6')
       setIncludeInTotal(true)
+      setIsFop(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when opening / record loaded
   }, [open, editId, existing?.id])
@@ -112,6 +117,7 @@ export function AccountForm() {
       icon,
       color,
       includeInTotal,
+      isFop,
     }
     if (existing) {
       // the user edits the *current* balance → shift the opening balance by the difference
@@ -252,6 +258,16 @@ export function AccountForm() {
               label={t('accounts.includeInTotal')}
             />
           </div>
+
+          {fopOn && (
+            <div className="flex items-center gap-3 rounded-2xl bg-surface-2/50 p-3 ring-1 ring-line">
+              <div className="min-w-0 flex-1">
+                <p className="font-medium">{t('fop.accountToggle')}</p>
+                <p className="text-sm text-muted">{t('fop.accountToggleHint')}</p>
+              </div>
+              <Switch checked={isFop} onChange={setIsFop} label={t('fop.accountToggle')} />
+            </div>
+          )}
 
           <PrimaryButton type="submit" disabled={!valid}>
             {t('common.save')}

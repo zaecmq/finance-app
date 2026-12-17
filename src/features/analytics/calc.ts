@@ -283,6 +283,8 @@ export type PlanItem =
       id: string
     }
   | { kind: 'savings'; date: number; amount: number; currency: string; title: string; id: string }
+  /** a sole trader's tax payment (amount > 0) or declaration (amount 0) */
+  | { kind: 'fop'; date: number; amount: number; currency: string; title: string; id: string }
 
 export interface CalendarDay {
   date: number
@@ -300,6 +302,8 @@ export function calendarMonth(p: {
   loans: Loan[]
   debts: Debt[]
   payouts: { holdingId: string; date: number; amount: number; currency: string; title: string }[]
+  /** ФОП taxes and declarations still ahead */
+  fop?: { id: string; date: number; amount: number; title: string }[]
   now?: number
 }): CalendarDay[] {
   const now = p.now ?? Date.now()
@@ -373,6 +377,7 @@ export function calendarMonth(p: {
       id: d.id,
     })
   }
+  for (const f of p.fop ?? []) at(f.date)?.plans.push({ kind: 'fop', currency: 'UAH', ...f })
   for (const e of p.payouts) {
     if (e.date < today) continue
     at(e.date)?.plans.push({

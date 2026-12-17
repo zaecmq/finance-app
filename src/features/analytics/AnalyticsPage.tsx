@@ -17,6 +17,8 @@ import { useHoldingStates } from '../savings/hooks'
 import { AccountSwitch } from '../transactions/AccountSwitch'
 import { forecastMonthEnd } from './calc'
 import { CalendarView } from './CalendarView'
+import { useFop } from '../fop/useFop'
+import { usePeriodLabel } from '../fop/labels'
 import { CategoryBreakdown } from './CategoryBreakdown'
 import { ForecastCard } from './ForecastCard'
 import { BalanceChart, MonthlyChart, NetWorthChart } from './Trends'
@@ -78,6 +80,8 @@ export function AnalyticsPage() {
     () => forecastMonthEnd({ balance: total, txs: ownTxs, recurring, loans, rates, now, startDay }),
     [total, ownTxs, recurring, loans, rates, now, startDay],
   )
+  const fop = useFop(now)
+  const periodLabel = usePeriodLabel()
   const calData = useMemo(
     () => ({
       recurring,
@@ -97,8 +101,31 @@ export function AnalyticsPage() {
               title: holding.name,
             })),
         ),
+      // ФОП deadlines (taxes still unpaid, declarations) — in the "all accounts" view
+      fop:
+        fop.s.enabled && !selId
+          ? [
+              ...fop.plan.obligations
+                .filter((o) => o.status !== 'paid')
+                .map((o) => ({
+                  id: o.id,
+                  date: o.due,
+                  amount: o.amount - o.paid,
+                  title: `${t(`fop.kind.${o.kind}`)} · ${periodLabel(o)}`,
+                })),
+              ...fop.plan.declarations.map((d) => ({
+                id: d.id,
+                date: d.due,
+                amount: 0,
+                title: d.quarter
+                  ? t('fop.declQuarter', { period: periodLabel(d) })
+                  : t('fop.declYear', { year: d.year }),
+              })),
+            ]
+          : undefined,
     }),
-    [recurring, loans, debts, items, selId],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- periodLabel / t follow the language
+    [recurring, loans, debts, items, selId, fop],
   )
   const monthEnd = addMonths(month, 1).getTime()
   const locale = dfLocale(lang)

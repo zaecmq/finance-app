@@ -10,6 +10,7 @@ import { MonobankPage } from '../features/monobank/MonobankPage'
 import { BingxPage } from '../features/bingx/BingxPage'
 import { MarketsPage } from '../features/markets/MarketsPage'
 import { CashbackPage } from '../features/cashback/CashbackPage'
+import { FopPage } from '../features/fop/FopPage'
 import { MoneyPage, SettingsPage } from '../features/settings/SettingsPage'
 import { SavingsPage } from '../features/savings/SavingsPage'
 import { TransactionsPage } from '../features/transactions/TransactionsPage'
@@ -55,6 +56,7 @@ export function App() {
               <Route path="bingx" element={<BingxPage />} />
               <Route path="markets" element={<MarketsPage />} />
               <Route path="cashback" element={<CashbackPage />} />
+              <Route path="fop" element={<FopPage />} />
               <Route path="settings" element={<SettingsPage />} />
               <Route path="settings/:section" element={<SettingsPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />

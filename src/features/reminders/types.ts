@@ -16,6 +16,8 @@ export interface ReminderPrefs {
   loans: boolean
   debts: boolean
   savings: boolean
+  /** sole trader's taxes and declarations (only when ФОП is on) */
+  fop: boolean
   daily: boolean
   /** 0 = on the day, 1 = a day before… */
   daysBefore: number
@@ -28,6 +30,7 @@ export const DEFAULT_REMINDER_PREFS: ReminderPrefs = {
   loans: true,
   debts: true,
   savings: true,
+  fop: true,
   daily: false,
   daysBefore: 1,
   dailyTime: '21:00',
