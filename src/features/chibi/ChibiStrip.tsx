@@ -97,6 +97,9 @@ export function ChibiStrip() {
     vx: 0,
     vy: 0,
     bounced: false,
+    // squashed against a wall or the ceiling: frames left, which side (−1 left · 1 right · 0 top)
+    wallT: 0,
+    wallSide: 0,
     // toLedge / hang / climb
     from: { x: 0, y: 0 },
     phaseT: 0,
@@ -165,6 +168,20 @@ export function ChibiStrip() {
       fl.style.display = 'none'
     }
 
+    /** a hit against a wall or the ceiling at this speed */
+    const bump = (speed: number, side: number) => {
+      const s = st.current
+      if (speed < 3) return
+      s.wallT = 12
+      s.wallSide = side
+      haptic(speed > 7 ? 24 : 12)
+      if (speed > 5) {
+        // the head goes round for a moment, then dizzy for a while
+        s.headSpinT = 32
+        s.dizzyT = Math.max(s.dizzyT, Math.min(420, 160 + speed * 20))
+      }
+    }
+
     const frame = () => {
       const s = st.current
       const { skin, hoodie, reaction, hide } = live.current
@@ -205,8 +222,16 @@ export function ChibiStrip() {
           s.sy += s.vy
           s.vx *= 0.985
           if (s.sx < 0 || s.sx > window.innerWidth - SW) {
+            // hits the side of the screen: squashes, bounces off, and gets dizzy if hard
+            bump(Math.abs(s.vx), s.sx < 0 ? -1 : 1)
             s.vx *= -0.5
             s.sx = Math.max(0, Math.min(window.innerWidth - SW, s.sx))
+          }
+          if (s.sy < 0 && s.vy < 0) {
+            // the ceiling
+            bump(-s.vy, 0)
+            s.vy *= -0.4
+            s.sy = 0
           }
           if (s.sy >= standTop && s.vy > 0) {
             if (s.vy > 9 && !s.bounced) {
@@ -271,7 +296,21 @@ export function ChibiStrip() {
           fl.style.display = 'block'
           fl.style.transform = `translate(${Math.round(s.sx - M)}px, ${Math.round(s.sy - M)}px)`
           fctx.clearRect(0, 0, OW, OH)
-          drawChibi(fctx, { ...base, frame: legs, x: M, y: M, armsTo })
+          if (s.wallT > 0) {
+            // flattened against what it hit, springing back
+            const k = s.wallT / 12
+            const ax = s.wallSide < 0 ? M : s.wallSide > 0 ? M + SW : M + SW / 2
+            const ay = s.wallSide === 0 ? M : M + SH
+            const sx = s.wallSide === 0 ? 1 + 0.12 * k : 1 - 0.3 * k
+            const sy = s.wallSide === 0 ? 1 - 0.25 * k : 1 + 0.08 * k
+            fctx.save()
+            fctx.translate(ax, ay)
+            fctx.scale(sx, sy)
+            fctx.translate(-ax, -ay)
+            drawChibi(fctx, { ...base, frame: legs, x: M, y: M, armsTo })
+            fctx.restore()
+            s.wallT--
+          } else drawChibi(fctx, { ...base, frame: legs, x: M, y: M, armsTo })
           if (dizzy || s.headSpinT > 0) drawStars(fctx, M + SW / 2 - 6, M + HEAD_TOP * PX, s.t, 2)
           if (s.mode === 'held' && !dizzy && s.headSpinT === 0)
             drawIcon(fctx, 'bang', OW - 16, 2, 2)
@@ -358,6 +397,7 @@ export function ChibiStrip() {
     s.samples = [{ x: s.press.x, y: s.press.y, t: performance.now() }]
     s.spin = 0
     s.lastAngle = null
+    s.wallT = 0
     s.press = null
     haptic(20)
   }
