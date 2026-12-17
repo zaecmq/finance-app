@@ -1,6 +1,6 @@
 import { motion } from 'motion/react'
 import { ChevronLeft, type LucideIcon } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { GlassCard } from './GlassCard'
@@ -13,12 +13,16 @@ export function Page({
 }: {
   title?: string
   children: ReactNode
-  /** show a back arrow (goes to this route) */
+  /** show a back arrow: back to the screen it was opened from, or to this route when it was
+   *  opened directly (a link, a reload) */
   back?: string
   action?: ReactNode
 }) {
   const navigate = useNavigate()
+  const location = useLocation()
   const { t } = useTranslation()
+  // 'default' = the first screen of this visit: nothing in the app to go back to
+  const goBack = () => (location.key !== 'default' ? navigate(-1) : back && navigate(back))
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
@@ -32,7 +36,7 @@ export function Page({
             <button
               type="button"
               aria-label={t('common.back')}
-              onClick={() => navigate(back)}
+              onClick={goBack}
               className="-ml-2 grid size-11 place-items-center rounded-full hover:bg-surface-2"
             >
               <ChevronLeft size={26} aria-hidden />
