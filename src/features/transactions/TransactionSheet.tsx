@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router-dom'
 import { useAccountSheet, useQuickSheet, useTxSheet } from '../../app/nav'
 import { learnWords, noteWords, parseQuickLine } from '../quick/parse'
 import { ReceiptChip, ReceiptPhoto, ScanProgress } from '../receipt/ReceiptUI'
@@ -59,6 +60,7 @@ export function TransactionSheet() {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const sheet = useTxSheet()
+  const navigate = useNavigate()
   const showAccountSheet = useAccountSheet((s) => s.show)
   const allAccounts = useAccounts()
   const accounts = allAccounts.filter((a) => !a.archived)
@@ -832,8 +834,19 @@ export function TransactionSheet() {
             />
           </label>
           {isExpense && <ReceiptChip busy={!!scan} onFile={(f) => void onReceipt(f)} />}
-          {isExpense && assistantOn && hasAiKey && (
-            <ReceiptChip busy={aiBusy} ai onFile={(f) => void onAiReceipt(f)} />
+          {isExpense && assistantOn && (
+            <ReceiptChip
+              busy={aiBusy}
+              ai
+              blocked={() => {
+                if (hasAiKey) return false
+                toast(t('smart.needKey'))
+                sheet.hide()
+                setTimeout(() => navigate('/settings/ai'), 300)
+                return true
+              }}
+              onFile={(f) => void onAiReceipt(f)}
+            />
           )}
           <Chip active={noteOpen || !!note} onClick={() => setNoteOpen((v) => !v)}>
             <PencilLine size={16} aria-hidden />

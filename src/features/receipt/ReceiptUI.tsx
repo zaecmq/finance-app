@@ -10,17 +10,20 @@ export function ReceiptChip({
   onFile,
   busy,
   ai,
+  blocked,
 }: {
   onFile: (f: File) => void
   busy: boolean
   /** the "receipt with AI" variant */
   ai?: boolean
+  /** return true to stop before the camera opens (e.g. no AI key yet) */
+  blocked?: () => boolean
 }) {
   const { t } = useTranslation()
   const input = useRef<HTMLInputElement>(null)
   return (
     <>
-      <Chip active={busy} onClick={() => !busy && input.current?.click()}>
+      <Chip active={busy} onClick={() => !busy && !blocked?.() && input.current?.click()}>
         {busy ? (
           <Loader2 size={16} className="animate-spin" aria-hidden />
         ) : ai ? (

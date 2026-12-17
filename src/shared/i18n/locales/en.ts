@@ -1507,6 +1507,7 @@ const en: Messages = {
       'Other banks (PrivatBank, PUMB…) give no personal access to accounts — they will come as soon as it is possible. For now add their operations by hand, quick input or voice.',
   },
   smart: {
+    needKey: 'Connect the AI first: paste a Gemini key in the settings',
     parse: 'Parse with AI',
     thinking: 'The hare is thinking…',
     photo: 'Receipt with AI',

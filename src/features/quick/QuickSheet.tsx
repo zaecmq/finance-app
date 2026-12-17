@@ -30,6 +30,7 @@ import { VoiceLangPicker } from '../voice/VoiceLang'
 import { useVoiceLang } from '../../shared/prefs/store'
 import { prepareSpoken } from '../voice/words'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router-dom'
 import { useAccountSheet, useQuickSheet, useTxSheet } from '../../app/nav'
 import { useAccounts, useCategories, useCategoryName } from '../../shared/data/hooks'
 import { db } from '../../shared/db/db'
@@ -74,7 +75,16 @@ export function QuickSheet() {
   // the "ШІ" button: drafts the AI made for this exact text, or a receipt it read
   const assistantOn = usePrefs((s) => s.assistant)
   const hasAiKey = !!useSetting('secrets')['ai.gemini']
-  const aiOn = assistantOn && hasAiKey
+  // the AI buttons show whenever the assistant is on; without a key they lead to its settings
+  const aiOn = assistantOn
+  const navigate = useNavigate()
+  const needKey = () => {
+    if (hasAiKey) return false
+    toast(t('smart.needKey'))
+    hide()
+    setTimeout(() => navigate('/settings/ai'), 300)
+    return true
+  }
   const [ai, setAi] = useState<{ for: string; drafts: QuickDraft[] } | null>(null)
   const [receipt, setReceipt] = useState<QuickReceipt | null>(null)
   const [aiBusy, setAiBusy] = useState<'text' | 'photo' | null>(null)
@@ -162,6 +172,7 @@ export function QuickSheet() {
     )
   }
   const runAiText = async () => {
+    if (needKey()) return
     const said = text
     setAiBusy('text')
     useHare.getState().react('thinking', 0)
