@@ -171,7 +171,7 @@ export function StockForm() {
               tone="ghost"
               onClick={() => {
                 closeStock()
-                setTimeout(() => navigate('/bingx'), 300)
+                setTimeout(() => navigate(source === 'finnhub' ? '/exchanges' : '/bingx'), 300)
               }}
             >
               {t('stocks.setup')}

@@ -52,7 +52,7 @@ export function MonobankPage() {
   const hasToken = !!secrets['mono.token']
 
   return (
-    <Page title="Monobank" back="/more">
+    <Page title="Monobank" back="/banks">
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
         <SyncStatus />
         {!hasToken || !client ? <Connect /> : <Connected client={client} />}

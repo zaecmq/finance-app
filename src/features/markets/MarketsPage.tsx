@@ -103,7 +103,7 @@ export function MarketsPage() {
   const pick = (s: string) => setParams({ s }, { replace: true })
 
   return (
-    <Page title={t('markets.title')} back="/more">
+    <Page title={t('markets.title')} back="/exchanges">
       <div className="flex flex-col gap-3">
         {mine.length > 0 && (
           <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">

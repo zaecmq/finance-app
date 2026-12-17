@@ -4,7 +4,6 @@ import {
   ChevronDown,
   Copy,
   ExternalLink,
-  KeyRound,
   Link2,
   RefreshCw,
   Trash2,
@@ -23,7 +22,6 @@ import { Page } from '../../shared/ui/Page'
 import { formatFloat } from '../../shared/ui/Ticker'
 import { toast } from '../../shared/ui/Toast'
 import { readSecret, saveSecret } from '../security/secrets'
-import { finnhubQuote } from '../savings/stockPrices'
 import { BingxError, normalizeProxy } from './api'
 import { bingxHolding, syncBingx, useBingxSync } from './sync'
 import { WORKER_CODE } from './worker'
@@ -37,7 +35,7 @@ export function bingxErrorText(t: TFunction, e: unknown): string {
   return `${t('bingx.err_api')}: ${e instanceof Error ? e.message : String(e)}`
 }
 
-function Steps({ items }: { items: ReactNode[] }) {
+export function Steps({ items }: { items: ReactNode[] }) {
   return (
     <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm leading-relaxed text-muted marker:text-lavender">
       {items.map((x, i) => (
@@ -47,7 +45,7 @@ function Steps({ items }: { items: ReactNode[] }) {
   )
 }
 
-function OutLink({ href, children }: { href: string; children: ReactNode }) {
+export function OutLink({ href, children }: { href: string; children: ReactNode }) {
   return (
     <a
       href={href}
@@ -61,7 +59,7 @@ function OutLink({ href, children }: { href: string; children: ReactNode }) {
   )
 }
 
-/** Ще → BingX і акції: connect the exchange (through the user's Cloudflare Worker) and Finnhub. */
+/** Ще → Біржі й ринки → BingX: connect the exchange (through the user's Cloudflare Worker). */
 export function BingxPage() {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
@@ -71,12 +69,10 @@ export function BingxPage() {
   const running = useBingxSync((s) => s.running)
   const holding = useLiveQuery(() => bingxHolding(), [])
   const connected = !!savedProxy && !!secrets['bingx.key'] && !!secrets['bingx.secret']
-  const hasFinnhub = !!secrets['finnhub.key']
 
   const [proxy, setProxy] = useState('')
   const [apiKey, setApiKey] = useState('')
   const [secret, setSecret] = useState('')
-  const [finnhub, setFinnhub] = useState('')
   const [busy, setBusy] = useState<string | null>(null)
   const [showCode, setShowCode] = useState(false)
   const [proxyOk, setProxyOk] = useState<boolean | null>(null)
@@ -135,21 +131,6 @@ export function BingxPage() {
     toast(t('bingx.disconnected'))
   }
 
-  const saveFinnhub = async () => {
-    setBusy('finnhub')
-    try {
-      const q = await finnhubQuote('AAPL', finnhub.trim())
-      if (!q) throw new Error('no data')
-      await saveSecret('finnhub.key', finnhub.trim())
-      setFinnhub('')
-      toast(t('bingx.finnhubOk', { price: q.price.toFixed(2) }))
-    } catch {
-      toast(t('bingx.finnhubBad'), 'error')
-    } finally {
-      setBusy(null)
-    }
-  }
-
   const refresh = async () => {
     try {
       await syncBingx()
@@ -160,7 +141,7 @@ export function BingxPage() {
   }
 
   return (
-    <Page title={t('bingx.title')} back="/more">
+    <Page title={t('bingx.title')} back="/exchanges">
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
         <section className="flex flex-col gap-3">
           <SectionTitle>BingX</SectionTitle>
@@ -284,48 +265,6 @@ export function BingxPage() {
                   {busy === 'connect' ? t('bingx.connecting') : t('bingx.connect')}
                 </PrimaryButton>
                 <p className="px-1 text-xs leading-relaxed text-muted">{t('bingx.safety')}</p>
-              </>
-            )}
-          </GlassCard>
-        </section>
-
-        <section className="flex flex-col gap-3">
-          <SectionTitle>{t('bingx.stocksTitle')}</SectionTitle>
-          <GlassCard className="flex flex-col gap-3">
-            <p className="text-sm leading-relaxed text-muted">{t('bingx.stocksIntro')}</p>
-            {hasFinnhub ? (
-              <div className="flex items-center justify-between gap-3">
-                <p className="flex items-center gap-2 font-medium">
-                  <CheckCircle2 size={18} className="text-income" aria-hidden />
-                  {t('bingx.finnhubReady')}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => void saveSecret('finnhub.key', null)}
-                  className="flex min-h-11 items-center gap-2 text-sm font-medium text-expense"
-                >
-                  <Trash2 size={16} aria-hidden />
-                  {t('ai.disconnect')}
-                </button>
-              </div>
-            ) : (
-              <>
-                <Steps items={[t('bingx.f1'), t('bingx.f2')]} />
-                <OutLink href="https://finnhub.io/register">finnhub.io</OutLink>
-                <TextField
-                  label={t('bingx.finnhubKey')}
-                  type="password"
-                  value={finnhub}
-                  onChange={(e) => setFinnhub(e.target.value)}
-                  autoComplete="off"
-                />
-                <PrimaryButton
-                  disabled={!!busy || !finnhub.trim()}
-                  onClick={() => void saveFinnhub()}
-                >
-                  <KeyRound size={18} />
-                  {busy === 'finnhub' ? t('ai.checking') : t('ai.connect')}
-                </PrimaryButton>
               </>
             )}
           </GlassCard>

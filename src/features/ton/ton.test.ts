@@ -10,9 +10,9 @@ describe('addresses', () => {
   it('friendly and raw forms', () => {
     expect(isTonAddress('UQBvW8Z5huBkMJYdnfAEM5JqTNkuWX3diqYENkWsIL0XggGG')).toBe(true)
     expect(isTonAddress('EQCD39VS5jcptHL8vMjEXrzGaRcCVYto7HUn4bpAOg8xqB2N')).toBe(true)
-    expect(
-      isTonAddress('0:83dfd552e63729b472fcbcc8c45ebcc6691702558b68ec7527e1ba403a0f31a8'),
-    ).toBe(true)
+    expect(isTonAddress('0:83dfd552e63729b472fcbcc8c45ebcc6691702558b68ec7527e1ba403a0f31a8')).toBe(
+      true,
+    )
     expect(isTonAddress('UQ123')).toBe(false)
     expect(isTonAddress('0x83dfd552e63729b472fcbcc8c45ebcc6691702558b68ec7527e1ba403a0f31a8')).toBe(
       false,
@@ -54,7 +54,11 @@ describe('reading a wallet', () => {
       rates: { rates: { TON: { prices: { USD: 2 }, diff_24h: { USD: '−1.5%' } } } },
     }
     const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
-      const key = url.includes('/jettons') ? 'jettons' : url.includes('/rates') ? 'rates' : 'account'
+      const key = url.includes('/jettons')
+        ? 'jettons'
+        : url.includes('/rates')
+          ? 'rates'
+          : 'account'
       return { ok: true, status: 200, json: async () => replies[key] } as Response
     })
     vi.stubGlobal('fetch', fetchMock)

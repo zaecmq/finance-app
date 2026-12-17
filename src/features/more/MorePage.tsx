@@ -3,14 +3,12 @@ import {
   Briefcase,
   CalendarCheck,
   CandlestickChart,
-  LineChart,
   MessageCircleHeart,
   Coins,
   Gift,
   Landmark,
   Settings,
   Shapes,
-  Wallet,
   WalletCards,
   type LucideIcon,
 } from 'lucide-react'
@@ -21,6 +19,7 @@ import { ListRow } from '../../shared/ui/Field'
 import { GlassCard, SectionTitle } from '../../shared/ui/GlassCard'
 import { Page } from '../../shared/ui/Page'
 import { useMoneySummary } from '../settings/SettingsPage'
+import { useSyncedHoldings } from './HubPages'
 import { useAssistant } from '../assistant/AssistantSheet'
 import { usePrefs } from '../../shared/prefs/store'
 import { useSetting } from '../../shared/db/settings'
@@ -33,6 +32,11 @@ export function MorePage() {
   const assistantRow = usePrefs((s) => s.assistant && !s.homeHare)
   const showAssistant = useAssistant((s) => s.show)
   const fopOn = useSetting('fop').enabled
+  const monoOn = !!useSetting('secrets')['mono.token']
+  const synced = useSyncedHoldings()
+  const status = (text: string, ok = false) => (
+    <span className={`shrink-0 text-xs ${ok ? 'text-income' : 'text-muted'}`}>{text}</span>
+  )
   const icon = (Icon: LucideIcon, color: string) => (
     <span
       className="grid size-10 shrink-0 place-items-center rounded-xl"
@@ -58,7 +62,7 @@ export function MorePage() {
     >
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
         <section>
-          <SectionTitle>{t('more.finance')}</SectionTitle>
+          <SectionTitle>{t('more.money')}</SectionTitle>
           <GlassCard padded={false} className="p-2">
             <ListRow
               icon={icon(WalletCards, '#A78BFA')}
@@ -67,28 +71,17 @@ export function MorePage() {
               onClick={() => navigate('/accounts')}
             />
             <ListRow
+              icon={icon(Landmark, '#A1A1AA')}
+              title={t('hub.banks')}
+              subtitle={t('hub.banksHint')}
+              right={status(monoOn ? '✓' : t('hub.notConnected'), monoOn)}
+              onClick={() => navigate('/banks')}
+            />
+            <ListRow
               icon={icon(CalendarCheck, '#38BDF8')}
               title={t('payments.title')}
               subtitle={t('more.paymentsHint')}
               onClick={() => navigate('/payments')}
-            />
-            <ListRow
-              icon={icon(Gift, '#F472B6')}
-              title={t('wishlist.title')}
-              subtitle={t('more.wishlistHint')}
-              onClick={() => navigate('/wishlist')}
-            />
-            <ListRow
-              icon={icon(Shapes, '#F59E0B')}
-              title={t('categories.title')}
-              subtitle={t('more.categoriesHint')}
-              onClick={() => navigate('/categories')}
-            />
-            <ListRow
-              icon={icon(Landmark, '#A1A1AA')}
-              title="Monobank"
-              subtitle={t('mono.hint')}
-              onClick={() => navigate('/monobank')}
             />
             <ListRow
               icon={icon(BadgePercent, '#F59E0B')}
@@ -96,29 +89,53 @@ export function MorePage() {
               subtitle={t('more.cashbackHint')}
               onClick={() => navigate('/cashback')}
             />
+          </GlassCard>
+        </section>
+
+        <section>
+          <SectionTitle>{t('more.invest')}</SectionTitle>
+          <GlassCard padded={false} className="p-2">
+            <ListRow
+              icon={icon(CandlestickChart, '#2DD4BF')}
+              title={t('hub.exchanges')}
+              subtitle={t('hub.exchangesHint')}
+              right={
+                synced.length > 0
+                  ? status(t('hub.connected', { n: synced.length }), true)
+                  : undefined
+              }
+              onClick={() => navigate('/exchanges')}
+            />
+          </GlassCard>
+        </section>
+
+        <section>
+          <SectionTitle>{t('more.planning')}</SectionTitle>
+          <GlassCard padded={false} className="p-2">
+            <ListRow
+              icon={icon(Gift, '#F472B6')}
+              title={t('wishlist.title')}
+              subtitle={t('more.wishlistHint')}
+              onClick={() => navigate('/wishlist')}
+            />
             <ListRow
               icon={icon(Briefcase, '#0EA5E9')}
               title={t('fop.title')}
               subtitle={fopOn ? t('more.fopHint') : t('more.fopHintOff')}
+              right={fopOn ? undefined : status(t('hub.off'))}
               onClick={() => navigate('/fop')}
             />
+          </GlassCard>
+        </section>
+
+        <section>
+          <SectionTitle>{t('more.settingsGroup')}</SectionTitle>
+          <GlassCard padded={false} className="p-2">
             <ListRow
-              icon={icon(CandlestickChart, '#2DD4BF')}
-              title={t('bingx.title')}
-              subtitle={t('more.bingxHint')}
-              onClick={() => navigate('/bingx')}
-            />
-            <ListRow
-              icon={icon(Wallet, '#0098EA')}
-              title={t('ton.title')}
-              subtitle={t('more.tonHint')}
-              onClick={() => navigate('/ton')}
-            />
-            <ListRow
-              icon={icon(LineChart, '#60A5FA')}
-              title={t('markets.title')}
-              subtitle={t('more.marketsHint')}
-              onClick={() => navigate('/markets')}
+              icon={icon(Shapes, '#F59E0B')}
+              title={t('categories.title')}
+              subtitle={t('more.categoriesHint')}
+              onClick={() => navigate('/categories')}
             />
             <ListRow
               icon={icon(Coins, '#22C55E')}
@@ -135,12 +152,6 @@ export function MorePage() {
                 onClick={() => showAssistant()}
               />
             )}
-          </GlassCard>
-        </section>
-
-        <section>
-          <SectionTitle>{t('more.app')}</SectionTitle>
-          <GlassCard padded={false} className="p-2">
             <ListRow
               icon={icon(Settings, '#94A3B8')}
               title={t('settings.title')}

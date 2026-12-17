@@ -569,13 +569,17 @@ const en: Messages = {
     },
   },
   more: {
+    money: 'Money',
+    invest: 'Investments',
+    planning: 'Planning',
+    settingsGroup: 'Settings',
     tonHint: 'TON wallet balance in savings',
     fopHint: 'Taxes, income limit, deadlines',
     fopHintOff: 'For sole traders — turn on if you are one',
     assistant: 'Assistant',
     assistantHint: 'Questions about your money and the app',
     cashbackHint: 'How much on each card, withdraw to an account',
-    bingxHint: 'Exchange balance in savings, stock prices',
+    bingxHint: 'Exchange balance and open positions in savings',
     marketsHint: 'Charts of currencies, crypto, stocks',
     app: 'App',
     wishlistHint: 'Things to buy — with the 24-hour rule',
@@ -988,7 +992,7 @@ const en: Messages = {
     tapHint: 'Tap the hare to ask',
   },
   bingx: {
-    title: 'BingX & stocks',
+    title: 'BingX',
     intro:
       'Brings your BingX balance into Savings: every account (spot, futures, earn, copy trading), coins and open positions. Read-only key — it cannot trade or withdraw.',
     step1Title: 'Step 1. Cloudflare relay (free, once)',
@@ -1487,6 +1491,20 @@ const en: Messages = {
     err_network: 'No connection to TonAPI — check the internet',
     err_limit: 'TonAPI asks to wait — try again in a minute',
     err_other: 'TonAPI didn’t answer — try later',
+  },
+  hub: {
+    exchanges: 'Exchanges & markets',
+    exchangesHint: 'BingX, Tonkeeper, share prices, charts',
+    exchangesAndWallets: 'Exchanges & wallets',
+    notConnected: 'not connected',
+    connected: 'connected: {{n}}',
+    off: 'off',
+    moreExchanges: 'More exchanges (Binance, OKX…) will come later.',
+    banks: 'Banks',
+    banksHint: 'Monobank: operations and balances automatically',
+    monoSynced: '{{name}} · updated {{ago}}',
+    otherBanks:
+      'Other banks (PrivatBank, PUMB…) give no personal access to accounts — they will come as soon as it is possible. For now add their operations by hand, quick input or voice.',
   },
 }
 
