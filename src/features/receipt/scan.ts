@@ -271,3 +271,12 @@ export async function scanReceipt(
     from: qr?.amount ? 'qr' : text.amount ? 'text' : 'none',
   }
 }
+
+/** a photo for the AI: the stored copy (≤1280 px) and a sharper one as base64 JPEG (≤1600 px) */
+export async function photoForAi(file: Blob): Promise<{ photo?: Blob; base64: string }> {
+  const img = await loadBitmap(file)
+  const photo = await toBlob(toCanvas(img, 1280), 0.72)
+  const big = toCanvas(img, 1600).toDataURL('image/jpeg', 0.82)
+  img.close()
+  return { photo, base64: big.slice(big.indexOf(',') + 1) }
+}

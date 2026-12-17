@@ -18,7 +18,12 @@ import { useTranslation } from 'react-i18next'
 import { useAccountSheet, useQuickSheet, useTxSheet } from '../../app/nav'
 import { learnWords, noteWords, parseQuickLine } from '../quick/parse'
 import { ReceiptChip, ReceiptPhoto, ScanProgress } from '../receipt/ReceiptUI'
-import { scanReceipt, type ScanStage } from '../receipt/scan'
+import { photoForAi, scanReceipt, type ScanStage } from '../receipt/scan'
+import { aiReadReceipt, receiptCategories, type AiReceipt } from '../ai/smartInput'
+import { aiErrorKey } from '../ai/AiSection'
+import { LockedKeyError, NoKeyError, rememberError } from '../assistant/ask'
+import { useHare } from '../hare/store'
+import { usePrefs } from '../../shared/prefs/store'
 import {
   useAccounts,
   useBalances,
@@ -97,6 +102,12 @@ export function TransactionSheet() {
   const [photo, setPhoto] = useState<Blob | undefined>()
   const [receiptTime, setReceiptTime] = useState<number | undefined>()
   const [scan, setScan] = useState<{ stage: ScanStage; progress?: number } | null>(null)
+  // the receipt the AI read (when it has items of several categories → offer to split)
+  const [aiReceipt, setAiReceipt] = useState<AiReceipt | null>(null)
+  const [aiBusy, setAiBusy] = useState(false)
+  const assistantOn = usePrefs((s) => s.assistant)
+  const hasAiKey = !!useSetting('secrets')['ai.gemini']
+  const showQuickReceipt = useQuickSheet((s) => s.showReceipt)
   const debts = useDebts()
   const people = useMemo(() => {
     const seen = new Map<string, string>()
@@ -247,6 +258,61 @@ export function TransactionSheet() {
     if (tp === 'transfer' && (!toAccountId || toAccountId === accountId))
       setToAccountId(accounts.find((a) => a.id !== accountId)?.id ?? '')
     setActive('amount')
+  }
+
+  /** photo → the AI reads the receipt: total, date, shop, category (and items for a split) */
+  const onAiReceipt = async (file: File) => {
+    setAiBusy(true)
+    setAiReceipt(null)
+    useHare.getState().react('thinking', 0)
+    try {
+      const { photo: small, base64 } = await photoForAi(file)
+      const r = await aiReadReceipt(base64, {
+        accounts,
+        categories,
+        catName,
+        defaultAccountId: accountId,
+        rates,
+        lang,
+      })
+      if (r.kind === 'other' || !(r.total > 0)) {
+        useHare.getState().react('surprised', 2400)
+        toast(t('smart.notReceipt'), 'error')
+        return
+      }
+      setPhoto(small)
+      const minor = Math.round(r.total * 10 ** decimalsOf(r.currency))
+      const inAcc = r.currency === currency ? minor : convert(minor, r.currency, currency, rates)
+      if (inAcc) {
+        setAmount(toInput(inAcc, currency))
+        setActive('amount')
+      }
+      if (r.date) {
+        setDay(toDateInput(r.date))
+        setReceiptTime(r.date)
+      }
+      if (r.store) {
+        setNote(r.store)
+        setNoteOpen(true)
+      }
+      if (r.categoryId) setCategoryId(r.categoryId)
+      if (receiptCategories(r) > 1) setAiReceipt(r)
+      useHare.getState().react('happy', 2400)
+      toast(t('smart.formDone', { amount: formatMoney(minor, r.currency, { lang }) }))
+    } catch (e) {
+      rememberError(e)
+      useHare.getState().react('sad', 3000)
+      toast(
+        e instanceof NoKeyError
+          ? t('assistant.noKey')
+          : e instanceof LockedKeyError
+            ? t('assistant.locked')
+            : t(aiErrorKey(e)),
+        'error',
+      )
+    } finally {
+      setAiBusy(false)
+    }
   }
 
   /** photo of a receipt → amount, date, shop (note) and a category guess */
@@ -766,6 +832,9 @@ export function TransactionSheet() {
             />
           </label>
           {isExpense && <ReceiptChip busy={!!scan} onFile={(f) => void onReceipt(f)} />}
+          {isExpense && assistantOn && hasAiKey && (
+            <ReceiptChip busy={aiBusy} ai onFile={(f) => void onAiReceipt(f)} />
+          )}
           <Chip active={noteOpen || !!note} onClick={() => setNoteOpen((v) => !v)}>
             <PencilLine size={16} aria-hidden />
             {t('tx.note')}
@@ -804,6 +873,20 @@ export function TransactionSheet() {
         </div>
 
         {scan && <ScanProgress stage={scan.stage} progress={scan.progress} />}
+        {aiBusy && <ScanProgress stage="reading" ai />}
+        {aiReceipt && !aiBusy && (
+          <PrimaryButton
+            tone="ghost"
+            onClick={() => {
+              const r = aiReceipt
+              setAiReceipt(null)
+              sheet.hide()
+              setTimeout(() => showQuickReceipt({ r, photo: photo ?? undefined, split: true }), 300)
+            }}
+          >
+            {t('smart.formSplit', { count: receiptCategories(aiReceipt) })}
+          </PrimaryButton>
+        )}
         {photo && !scan && (
           <ReceiptPhoto
             blob={photo}

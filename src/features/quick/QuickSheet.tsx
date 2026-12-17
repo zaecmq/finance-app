@@ -1,4 +1,29 @@
-import { ArrowLeftRight, Check, Mic, PencilLine, Plus, Square } from 'lucide-react'
+import {
+  ArrowLeftRight,
+  Camera,
+  Check,
+  Loader2,
+  Mic,
+  PencilLine,
+  Plus,
+  Sparkles,
+  Square,
+  X,
+} from 'lucide-react'
+import { aiErrorKey } from '../ai/AiSection'
+import {
+  aiParseText,
+  aiReadReceipt,
+  receiptCategories,
+  receiptDrafts,
+  type AiContext,
+} from '../ai/smartInput'
+import { LockedKeyError, NoKeyError, rememberError } from '../assistant/ask'
+import { useHare } from '../hare/store'
+import { photoForAi } from '../receipt/scan'
+import { Switch } from '../../shared/ui/Switch'
+import { usePrefs } from '../../shared/prefs/store'
+import type { QuickReceipt } from '../../app/nav'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSpeech } from '../voice/useSpeech'
 import { VoiceLangPicker } from '../voice/VoiceLang'
@@ -33,7 +58,7 @@ const EXAMPLES = [
 export function QuickSheet() {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
-  const { open, text: initial, voice: voiceOnOpen, hide } = useQuickSheet()
+  const { open, text: initial, voice: voiceOnOpen, receipt: presetReceipt, hide } = useQuickSheet()
   const voiceLang = useVoiceLang()
   const speech = useSpeech(voiceLang)
   const showDraft = useTxSheet((s) => s.showDraft)
@@ -44,8 +69,20 @@ export function QuickSheet() {
   const learned = useSetting('quick.learned')
   const lastAccountId = useSetting('tx.lastAccountId')
   const { rates } = useRates()
-  const [text, setText] = useState('')
+  const [text, setTextRaw] = useState('')
   const input = useRef<HTMLTextAreaElement>(null)
+  // the "ШІ" button: drafts the AI made for this exact text, or a receipt it read
+  const assistantOn = usePrefs((s) => s.assistant)
+  const hasAiKey = !!useSetting('secrets')['ai.gemini']
+  const aiOn = assistantOn && hasAiKey
+  const [ai, setAi] = useState<{ for: string; drafts: QuickDraft[] } | null>(null)
+  const [receipt, setReceipt] = useState<QuickReceipt | null>(null)
+  const [aiBusy, setAiBusy] = useState<'text' | 'photo' | null>(null)
+  const photoInput = useRef<HTMLInputElement>(null)
+  const setText = (v: string | ((prev: string) => string)) => {
+    setReceipt(null)
+    setTextRaw(v)
+  }
 
   const listen = () =>
     void speech.start((said) => {
@@ -58,7 +95,9 @@ export function QuickSheet() {
       speech.stop()
       return
     }
-    setText(initial)
+    setTextRaw(initial)
+    setAi(null)
+    setReceipt(presetReceipt)
     // opened with the microphone button → listen at once, no keyboard
     if (voiceOnOpen && speech.supported) {
       listen()
@@ -68,7 +107,7 @@ export function QuickSheet() {
     const id = setTimeout(() => input.current?.focus(), 120)
     return () => clearTimeout(id)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the sheet opens
-  }, [open, initial, voiceOnOpen])
+  }, [open, initial, voiceOnOpen, presetReceipt])
 
   useEffect(() => {
     if (!speech.error) return
@@ -96,7 +135,69 @@ export function QuickSheet() {
       }),
     [text, accounts, categories, learned, lastAccountId, rates],
   )
-  const ready = drafts.filter(
+  const aiCtx: AiContext = {
+    accounts,
+    categories,
+    catName,
+    defaultAccountId: lastAccountId,
+    rates,
+    lang,
+  }
+  const shown: (QuickDraft | null)[] = receipt
+    ? receiptDrafts(receipt.r, receipt.split, aiCtx)
+    : ai && ai.for === text
+      ? ai.drafts
+      : drafts
+
+  const aiFailed = (e: unknown) => {
+    rememberError(e)
+    useHare.getState().react('sad', 3000)
+    toast(
+      e instanceof NoKeyError
+        ? t('assistant.noKey')
+        : e instanceof LockedKeyError
+          ? t('assistant.locked')
+          : t(aiErrorKey(e)),
+      'error',
+    )
+  }
+  const runAiText = async () => {
+    const said = text
+    setAiBusy('text')
+    useHare.getState().react('thinking', 0)
+    try {
+      const list = await aiParseText(said, aiCtx)
+      if (!list.length) throw new Error('nothing found')
+      setAi({ for: said, drafts: list })
+      useHare.getState().react('happy', 2400)
+    } catch (e) {
+      aiFailed(e)
+    } finally {
+      setAiBusy(null)
+    }
+  }
+  const runAiPhoto = async (file: File) => {
+    setAiBusy('photo')
+    useHare.getState().react('thinking', 0)
+    try {
+      const { photo, base64 } = await photoForAi(file)
+      const r = await aiReadReceipt(base64, aiCtx)
+      if (r.kind === 'other' || !(r.total > 0)) {
+        useHare.getState().react('surprised', 2400)
+        toast(t('smart.notReceipt'), 'error')
+        return
+      }
+      setTextRaw('')
+      setReceipt({ r, photo, split: false })
+      useHare.getState().react('happy', 2400)
+    } catch (e) {
+      aiFailed(e)
+    } finally {
+      setAiBusy(null)
+    }
+  }
+
+  const ready = shown.filter(
     (d): d is QuickDraft =>
       !!d && !!d.accountId && d.amount > 0 && (d.type !== 'transfer' || !!d.toAccountId),
   )
@@ -105,7 +206,7 @@ export function QuickSheet() {
   const noAccounts = accounts.filter((a) => !a.archived).length === 0
 
   const save = async () => {
-    if (!ready.length || ready.length !== drafts.length) return
+    if (!ready.length || ready.length !== shown.length) return
     const rows = ready.map(
       (d) =>
         ({
@@ -121,7 +222,8 @@ export function QuickSheet() {
           note: d.note,
           date: d.date,
           ...(d.type === 'expense' && d.cashback ? { cashback: d.cashback } : {}),
-          source: 'quick_text',
+          ...(receipt?.photo ? { receiptImage: receipt.photo } : {}),
+          source: receipt ? 'receipt' : 'quick_text',
         }) as unknown as Transaction,
     )
     await db.transactions.bulkAdd(rows)
@@ -129,6 +231,7 @@ export function QuickSheet() {
     haptic()
     toast(rows.length > 1 ? t('quick.savedMany', { count: rows.length }) : t('tx.added'))
     setText('')
+    setAi(null)
     hide()
   }
 
@@ -182,7 +285,86 @@ export function QuickSheet() {
           </div>
         )}
 
-        {!text.trim() && (
+        {aiOn && !speech.listening && (
+          <div className="flex flex-wrap gap-2">
+            {text.trim() ? (
+              <Chip active={aiBusy === 'text'} onClick={() => !aiBusy && void runAiText()}>
+                {aiBusy === 'text' ? (
+                  <Loader2 size={16} className="animate-spin" aria-hidden />
+                ) : (
+                  <Sparkles size={16} aria-hidden />
+                )}
+                {aiBusy === 'text' ? t('smart.thinking') : t('smart.parse')}
+              </Chip>
+            ) : (
+              <Chip
+                active={aiBusy === 'photo'}
+                onClick={() => !aiBusy && photoInput.current?.click()}
+              >
+                {aiBusy === 'photo' ? (
+                  <Loader2 size={16} className="animate-spin" aria-hidden />
+                ) : (
+                  <Camera size={16} aria-hidden />
+                )}
+                {aiBusy === 'photo' ? t('smart.reading') : t('smart.photo')}
+              </Chip>
+            )}
+            <input
+              ref={photoInput}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={(e) => {
+                const f = e.target.files?.[0]
+                e.target.value = ''
+                if (f) void runAiPhoto(f)
+              }}
+            />
+          </div>
+        )}
+        {ai && ai.for === text && !receipt && (
+          <p className="-mt-1 px-1 text-xs text-lavender">{t('smart.byAi')}</p>
+        )}
+
+        {receipt && (
+          <div className="flex flex-col gap-2 rounded-2xl bg-surface-2/60 p-3 ring-1 ring-line">
+            <div className="flex items-center gap-2">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">
+                  {receipt.r.store || t('smart.receipt')}
+                </span>
+                <span className="block text-xs text-muted">
+                  {t('smart.receiptInfo', {
+                    total: formatMoney(Math.round(receipt.r.total * 100), receipt.r.currency, {
+                      lang,
+                    }),
+                    count: receipt.r.items.length,
+                  })}
+                </span>
+              </span>
+              <button
+                type="button"
+                aria-label={t('common.close')}
+                onClick={() => setReceipt(null)}
+                className="grid size-9 place-items-center rounded-full text-muted hover:bg-surface-2"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            {receiptCategories(receipt.r) > 1 && (
+              <div className="flex items-center gap-3">
+                <span className="min-w-0 flex-1 text-sm">{t('smart.split')}</span>
+                <Switch
+                  checked={receipt.split}
+                  onChange={(v) => setReceipt({ ...receipt, split: v })}
+                  label={t('smart.split')}
+                />
+              </div>
+            )}
+          </div>
+        )}
+
+        {!text.trim() && !receipt && (
           <div className="flex flex-col gap-2">
             <p className="px-1 text-sm text-muted">{t('quick.hint')}</p>
             <div className="-mx-1 flex flex-wrap gap-2 px-1">
@@ -202,7 +384,7 @@ export function QuickSheet() {
           </PrimaryButton>
         )}
 
-        {drafts.map((d, i) => {
+        {shown.map((d, i) => {
           if (!d)
             return (
               <div
@@ -278,16 +460,16 @@ export function QuickSheet() {
           )
         })}
 
-        {text.trim() && (
+        {(text.trim() || receipt) && (
           <PrimaryButton
-            disabled={!ready.length || ready.length !== drafts.length}
+            disabled={!ready.length || ready.length !== shown.length}
             onClick={() => void save()}
           >
             <Check size={18} />
             {ready.length > 1 ? t('quick.saveMany', { count: ready.length }) : t('common.save')}
           </PrimaryButton>
         )}
-        {text.trim() && ready.length > 0 && (
+        {(text.trim() || receipt) && ready.length > 0 && (
           <p className="px-1 text-center text-xs text-muted">{t('quick.correctHint')}</p>
         )}
       </div>

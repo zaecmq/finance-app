@@ -1,4 +1,4 @@
-import { Loader2, Receipt, X } from 'lucide-react'
+import { Loader2, Receipt, Sparkles, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Chip } from '../../shared/ui/Field'
@@ -6,14 +6,29 @@ import { Sheet } from '../../shared/ui/Sheet'
 import type { ScanStage } from './scan'
 
 /** "Receipt" chip: camera or gallery → file. */
-export function ReceiptChip({ onFile, busy }: { onFile: (f: File) => void; busy: boolean }) {
+export function ReceiptChip({
+  onFile,
+  busy,
+  ai,
+}: {
+  onFile: (f: File) => void
+  busy: boolean
+  /** the "receipt with AI" variant */
+  ai?: boolean
+}) {
   const { t } = useTranslation()
   const input = useRef<HTMLInputElement>(null)
   return (
     <>
       <Chip active={busy} onClick={() => !busy && input.current?.click()}>
-        <Receipt size={16} aria-hidden />
-        {t('receipt.chip')}
+        {busy ? (
+          <Loader2 size={16} className="animate-spin" aria-hidden />
+        ) : ai ? (
+          <Sparkles size={16} aria-hidden />
+        ) : (
+          <Receipt size={16} aria-hidden />
+        )}
+        {ai ? t('smart.formChip') : t('receipt.chip')}
       </Chip>
       <input
         ref={input}
@@ -31,10 +46,19 @@ export function ReceiptChip({ onFile, busy }: { onFile: (f: File) => void; busy:
 }
 
 /** What the scanner is doing right now. */
-export function ScanProgress({ stage, progress }: { stage: ScanStage; progress?: number }) {
+export function ScanProgress({
+  stage,
+  progress,
+  ai,
+}: {
+  stage: ScanStage
+  progress?: number
+  ai?: boolean
+}) {
   const { t } = useTranslation()
-  const text =
-    stage === 'qr'
+  const text = ai
+    ? t('smart.reading')
+    : stage === 'qr'
       ? t('receipt.qr')
       : stage === 'loading'
         ? t('receipt.loading')

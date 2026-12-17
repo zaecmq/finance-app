@@ -1506,6 +1506,20 @@ const en: Messages = {
     otherBanks:
       'Other banks (PrivatBank, PUMB…) give no personal access to accounts — they will come as soon as it is possible. For now add their operations by hand, quick input or voice.',
   },
+  smart: {
+    parse: 'Parse with AI',
+    thinking: 'The hare is thinking…',
+    photo: 'Receipt with AI',
+    reading: 'Reading the receipt…',
+    byAi: 'Parsed by the AI — check and save',
+    notReceipt: 'No receipt on the photo — try again, closer and straighter',
+    receipt: 'Receipt',
+    receiptInfo: 'Total {{total}} · items: {{count}}',
+    split: 'Split by category',
+    formChip: 'Receipt with AI',
+    formDone: 'Receipt read: {{amount}}',
+    formSplit: 'Split into {{count}} expenses by category',
+  },
 }
 
 export default en

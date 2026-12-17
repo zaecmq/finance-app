@@ -116,7 +116,7 @@ export async function askAssistant(
   }
 }
 
-async function fallbackModel(key: string, current: string): Promise<string | undefined> {
+export async function fallbackModel(key: string, current: string): Promise<string | undefined> {
   try {
     const ids = (await listModels(key)).map((m) => m.id).filter((id) => id !== current)
     const stable = ids.filter((id) => !/(preview|exp)/i.test(id))

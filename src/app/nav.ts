@@ -1,3 +1,4 @@
+import type { AiReceipt } from '../features/ai/smartInput'
 import { ChartPie, Ellipsis, House, PiggyBank, ReceiptText, type LucideIcon } from 'lucide-react'
 import { create } from 'zustand'
 import type { TransactionType } from '../shared/db/types'
@@ -72,12 +73,23 @@ export const useQuickSheet = create<{
   text: string
   /** start listening to the microphone right away */
   voice: boolean
+  /** a receipt the AI has already read (from the operation form), to save as operations */
+  receipt: QuickReceipt | null
   show: (text?: string, voice?: boolean) => void
+  showReceipt: (r: QuickReceipt) => void
   hide: () => void
 }>((set) => ({
   open: false,
   text: '',
   voice: false,
-  show: (text = '', voice = false) => set({ open: true, text, voice }),
+  receipt: null,
+  show: (text = '', voice = false) => set({ open: true, text, voice, receipt: null }),
+  showReceipt: (receipt) => set({ open: true, text: '', voice: false, receipt }),
   hide: () => set({ open: false, voice: false }),
 }))
+
+export interface QuickReceipt {
+  r: AiReceipt
+  photo?: Blob
+  split: boolean
+}
