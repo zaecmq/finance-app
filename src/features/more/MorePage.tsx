@@ -10,6 +10,7 @@ import {
   Landmark,
   Settings,
   Shapes,
+  Wallet,
   WalletCards,
   type LucideIcon,
 } from 'lucide-react'
@@ -106,6 +107,12 @@ export function MorePage() {
               title={t('bingx.title')}
               subtitle={t('more.bingxHint')}
               onClick={() => navigate('/bingx')}
+            />
+            <ListRow
+              icon={icon(Wallet, '#0098EA')}
+              title={t('ton.title')}
+              subtitle={t('more.tonHint')}
+              onClick={() => navigate('/ton')}
             />
             <ListRow
               icon={icon(LineChart, '#60A5FA')}

@@ -1,5 +1,5 @@
 import { formatDistanceToNow } from 'date-fns'
-import { Archive, ArchiveRestore, RefreshCw, Settings2, Trash2 } from 'lucide-react'
+import { Archive, ArchiveRestore, RefreshCw, Settings2, Trash2, Wallet } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
@@ -19,6 +19,9 @@ import { valueIn, type HoldingWithState } from '../savings/hooks'
 import type { ExchangeHolding } from '../savings/types'
 import { bingxErrorText } from './BingxPage'
 import { syncBingx, useBingxSync } from './sync'
+import { shortAddress, TON_COLOR } from '../ton/api'
+import { syncTon, useTonSync } from '../ton/sync'
+import { tonErrorText } from '../ton/TonPage'
 
 const PART_KEYS: Record<string, string> = {
   sopt: 'spot',
@@ -55,7 +58,10 @@ function Line({ left, sub, right }: { left: ReactNode; sub?: ReactNode; right: R
   )
 }
 
-/** The BingX account in Savings: total, where the money is, coins, open futures positions. */
+/**
+ * A synced account in Savings: the BingX exchange (total, where the money is, coins, open
+ * futures positions) or a TON wallet (coins with their prices and 24 h change).
+ */
 export function ExchangeDetails({
   item,
   onClose,
@@ -68,11 +74,14 @@ export function ExchangeDetails({
   const navigate = useNavigate()
   const { displayCurrency } = usePrefs()
   const { rates } = useRates()
-  const running = useBingxSync((s) => s.running)
+  const bingxRunning = useBingxSync((s) => s.running)
+  const tonRunning = useTonSync((s) => s.running)
   const [confirm, setConfirm] = useState(false)
   const [invested, setInvested] = useState<string | null>(null)
   const { holding: h, state: s } = item
   if (h.kind !== 'exchange') return null
+  const ton = h.exchange === 'ton'
+  const running = ton ? !!tonRunning[h.id] : bingxRunning
 
   const usd = (cents: number, signed = false) => (
     <Money>{formatFloat(cents, 'USD', lang, 2, signed)}</Money>
@@ -87,12 +96,15 @@ export function ExchangeDetails({
 
   const refresh = async () => {
     try {
-      await syncBingx()
-      toast(t('bingx.synced'))
+      if (ton) await syncTon(h)
+      else await syncBingx()
+      toast(ton ? t('ton.synced') : t('bingx.synced'))
     } catch (e) {
-      toast(bingxErrorText(t, e), 'error')
+      toast(ton ? tonErrorText(t, e) : bingxErrorText(t, e), 'error')
     }
   }
+  const pct = (v: number) =>
+    `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toLocaleString(intlLocale(lang), { maximumFractionDigits: 2 })}%`
 
   const saveInvested = async () => {
     if (invested === null) return
@@ -114,11 +126,20 @@ export function ExchangeDetails({
       <Sheet open onClose={onClose} title={h.name}>
         <div className="flex flex-col gap-4">
           <div className="flex items-center gap-3">
-            <IconBadge icon={KIND_META.exchange.icon} color={KIND_META.exchange.color} size={48} />
+            {ton ? (
+              <IconBadge icon={Wallet} color={TON_COLOR} size={48} />
+            ) : (
+              <IconBadge
+                icon={KIND_META.exchange.icon}
+                color={KIND_META.exchange.color}
+                size={48}
+              />
+            )}
             <div className="min-w-0 flex-1">
               <p className="tabular text-3xl font-bold tracking-tight">{usd(s.value)}</p>
               <p className="truncate text-sm text-muted">
                 {inMine(s.value) && <>≈ {inMine(s.value)} · </>}
+                {ton && h.address && <>{shortAddress(h.address)} · </>}
                 {t('bingx.updated', {
                   ago: formatDistanceToNow(h.syncedAt, { addSuffix: true, locale: dfLocale(lang) }),
                 })}
@@ -244,24 +265,40 @@ export function ExchangeDetails({
           )}
 
           {h.assets.length > 0 && (
-            <Block title={t('bingx.assets')}>
+            <Block title={ton ? t('ton.coins') : t('bingx.assets')}>
               {h.assets.slice(0, 30).map((a) => (
                 <Line
                   key={`${a.where}-${a.asset}`}
                   left={a.asset}
                   sub={
                     <Money>
-                      {qty(a.qty)} · {t(`bingx.part.${a.where}` as 'bingx.part.spot')}
+                      {qty(a.qty)}
+                      {a.where === 'wallet'
+                        ? a.price
+                          ? ` · $${qty(a.price)}`
+                          : ''
+                        : ` · ${t(`bingx.part.${a.where}` as 'bingx.part.spot')}`}
                     </Money>
                   }
-                  right={a.usd === null ? '—' : usd(Math.round(a.usd * 100))}
+                  right={
+                    <>
+                      {a.usd === null ? '—' : usd(Math.round(a.usd * 100))}
+                      {a.change24h !== undefined && (
+                        <span
+                          className={`block text-xs font-normal ${a.change24h >= 0 ? 'text-income' : 'text-expense'}`}
+                        >
+                          {pct(a.change24h)}
+                        </span>
+                      )}
+                    </>
+                  }
                 />
               ))}
             </Block>
           )}
 
           <div className="grid grid-cols-3 gap-2">
-            <PrimaryButton tone="ghost" onClick={() => go('/bingx')}>
+            <PrimaryButton tone="ghost" onClick={() => go(ton ? '/ton' : '/bingx')}>
               <Settings2 size={16} />
               <span className="text-sm">{t('bingx.settings')}</span>
             </PrimaryButton>
@@ -282,7 +319,9 @@ export function ExchangeDetails({
               <span className="text-sm">{t('common.delete')}</span>
             </PrimaryButton>
           </div>
-          <p className="px-1 text-xs text-muted">{t('bingx.detailsHint')}</p>
+          <p className="px-1 text-xs text-muted">
+            {ton ? t('ton.detailsHint') : t('bingx.detailsHint')}
+          </p>
         </div>
       </Sheet>
       <ConfirmSheet
@@ -297,7 +336,7 @@ export function ExchangeDetails({
         }}
         onClose={() => setConfirm(false)}
       >
-        {t('bingx.deleteText')}
+        {ton ? t('ton.deleteText') : t('bingx.deleteText')}
       </ConfirmSheet>
     </>
   )

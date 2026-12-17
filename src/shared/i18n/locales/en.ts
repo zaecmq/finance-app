@@ -351,10 +351,11 @@ const en: Messages = {
       bond: 'Bonds',
       earn: 'Earn',
       crypto: 'Crypto',
-      exchange: 'Exchanges',
+      exchange: 'Exchanges & wallets',
       stock: 'Stocks & ETFs',
     },
     kinds: {
+      ton: 'TON wallet',
       deposit: 'Deposit',
       bond: 'Bonds',
       earn: 'Earn',
@@ -363,6 +364,7 @@ const en: Messages = {
       stock: 'Stocks / ETF',
     },
     kindHints: {
+      ton: 'Tonkeeper by address',
       deposit: 'Bank, % per year, payouts',
       bond: 'Government bonds, coupons',
       earn: 'USDT/USDC at %',
@@ -567,6 +569,7 @@ const en: Messages = {
     },
   },
   more: {
+    tonHint: 'TON wallet balance in savings',
     fopHint: 'Taxes, income limit, deadlines',
     fopHintOff: 'For sole traders — turn on if you are one',
     assistant: 'Assistant',
@@ -1447,6 +1450,43 @@ const en: Messages = {
     remindDecl: 'Sole trader: declaration',
     remindDeclBody: '{{what}} — {{when}}',
     remindPref: 'Sole trader taxes and declarations',
+  },
+  ton: {
+    title: 'Tonkeeper',
+    intro:
+      'Your TON wallet balance in Savings: TON and every jetton (USDT, NOT, tsTON…) with live prices. Only the public address is needed — no keys or seed phrase, nothing can be sent with it.',
+    wallets: 'My wallets',
+    add: 'Add a wallet',
+    step1: 'In Tonkeeper tap Receive → Copy the address.',
+    step2: 'Paste it here and give the wallet a name.',
+    address: 'Wallet address',
+    paste: 'Paste',
+    badAddress:
+      'This doesn’t look like a TON address — it starts with UQ or EQ and has 48 characters',
+    name: 'Name',
+    addButton: 'Add',
+    reading: 'Reading the balance… (up to 15 s)',
+    added: 'Wallet added to Savings',
+    already: 'This wallet is already added',
+    safe: 'The address is public, like a card number for top-ups: it shows the balance but nothing can be sent. Data comes from TonAPI (tonapi.io) by the Tonkeeper team.',
+    refresh: 'Refresh',
+    synced: 'Wallet balance updated',
+    syncFailedShort: 'Couldn’t refresh — showing the last numbers',
+    coins: 'Coins',
+    detailsHint:
+      'Coins worth less than a cent and spam tokens are hidden. Refreshed when Savings opens (at most every 5 min).',
+    deleteText:
+      'The wallet disappears from Savings. The wallet itself and the money in it are not affected.',
+    keyTitle: 'TonAPI key (optional)',
+    keyIntro:
+      'Without a key TonAPI allows 1 request every 4 seconds, so a refresh takes a few seconds. You can get your own free key at tonconsole.com — then there is no wait.',
+    key: 'TonAPI key',
+    keySaved: 'Key saved',
+    keyRemove: 'Remove the key',
+    err_address: 'Wallet not found — check the address',
+    err_network: 'No connection to TonAPI — check the internet',
+    err_limit: 'TonAPI asks to wait — try again in a minute',
+    err_other: 'TonAPI didn’t answer — try later',
   },
 }
 

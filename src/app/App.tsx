@@ -8,6 +8,7 @@ import { WishlistPage } from '../features/wishlist/WishlistPage'
 import { HareGallery } from '../features/hare/HareGallery'
 import { MonobankPage } from '../features/monobank/MonobankPage'
 import { BingxPage } from '../features/bingx/BingxPage'
+import { TonPage } from '../features/ton/TonPage'
 import { MarketsPage } from '../features/markets/MarketsPage'
 import { CashbackPage } from '../features/cashback/CashbackPage'
 import { FopPage } from '../features/fop/FopPage'
@@ -54,6 +55,7 @@ export function App() {
               <Route path="monobank" element={<MonobankPage />} />
               <Route path="hare" element={<HareGallery />} />
               <Route path="bingx" element={<BingxPage />} />
+              <Route path="ton" element={<TonPage />} />
               <Route path="markets" element={<MarketsPage />} />
               <Route path="cashback" element={<CashbackPage />} />
               <Route path="fop" element={<FopPage />} />

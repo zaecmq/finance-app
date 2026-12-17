@@ -23,6 +23,7 @@ import { savingsTotals, useHoldingStates, useNow, valueIn } from './hooks'
 import { useHoldingSheets } from './store'
 import { isStock, type Holding, type HoldingKind } from './types'
 import { syncBingxIfStale } from '../bingx/sync'
+import { syncTonIfStale } from '../ton/sync'
 import { Money, maskText } from '../../shared/ui/Money'
 
 const ORDER: HoldingKind[] = ['deposit', 'bond', 'earn', 'crypto']
@@ -40,6 +41,8 @@ export function SavingsPage() {
     void stackDuplicates(db)
     // the BingX account: fresh numbers when the page opens
     void syncBingxIfStale()
+    // TON wallets too
+    void syncTonIfStale()
   }, [])
   const now = useNow(5000)
   const { items, pricesError } = useHoldingStates(now)

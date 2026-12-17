@@ -116,18 +116,31 @@ export interface CryptoLot {
   cost: number
 }
 
-/** A whole crypto-exchange account (BingX), synced through its API. Value in USD (USDT). */
+/**
+ * A synced account in USD: a crypto exchange (BingX, through its API) or a TON wallet
+ * (Tonkeeper, read by its public address through TonAPI).
+ */
 export interface ExchangeHolding extends HoldingBase {
   kind: 'exchange'
-  exchange: 'bingx'
+  exchange: 'bingx' | 'ton'
+  /** TON wallet: its public address (read-only) */
+  address?: string
   /** total in USD cents */
   value: number
   /** what I put in, USD cents (entered by hand, optional) → P&L */
   invested?: number
   /** by account inside the exchange (spot, futures, earn…) */
   parts: { type: string; usd: number }[]
-  /** coins on the spot and funding accounts */
-  assets: { asset: string; qty: number; usd: number | null; where: 'spot' | 'fund' }[]
+  /** coins: on the exchange's spot / funding accounts, or in the wallet */
+  assets: {
+    asset: string
+    qty: number
+    usd: number | null
+    where: 'spot' | 'fund' | 'wallet'
+    /** wallet: price in USD and its change over 24 hours, % */
+    price?: number
+    change24h?: number
+  }[]
   /** open perpetual futures positions */
   positions: {
     symbol: string

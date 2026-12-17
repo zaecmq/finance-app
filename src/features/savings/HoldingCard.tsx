@@ -7,7 +7,9 @@ import {
   LineChart,
   ScrollText,
   type LucideIcon,
+  Wallet,
 } from 'lucide-react'
+import { TON_COLOR } from '../ton/api'
 import { useTranslation } from 'react-i18next'
 import { intlLocale } from '../../shared/lib/money'
 import { useRates } from '../rates/useRates'
@@ -149,12 +151,18 @@ function ExchangeRow({ item }: { item: HoldingWithState }) {
       onClick={() => open(h.id)}
       className={`glass flex w-full items-center gap-3 rounded-3xl p-3.5 text-left ${h.archived ? 'opacity-60' : ''}`}
     >
-      <IconBadge icon={KIND_META.exchange.icon} color={KIND_META.exchange.color} size={44} />
+      {h.exchange === 'ton' ? (
+        <IconBadge icon={Wallet} color={TON_COLOR} size={44} />
+      ) : (
+        <IconBadge icon={KIND_META.exchange.icon} color={KIND_META.exchange.color} size={44} />
+      )}
       <span className="min-w-0 flex-1">
         <span className="block truncate font-semibold">{h.name}</span>
         <span className={`block truncate text-sm ${h.error ? 'text-expense' : 'text-muted'}`}>
           {h.error
-            ? t('bingx.syncFailedShort')
+            ? h.exchange === 'ton'
+              ? t('ton.syncFailedShort')
+              : t('bingx.syncFailedShort')
             : pos
               ? t('bingx.positions', { count: pos })
               : t('bingx.coins', { count: h.assets.length })}

@@ -1,6 +1,7 @@
 import { addMonths, format } from 'date-fns'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChevronLeft, FileText, Loader2, Plus, Search, X } from 'lucide-react'
+import { ChevronLeft, FileText, Loader2, Plus, Search, Wallet, X } from 'lucide-react'
+import { TON_COLOR } from '../ton/api'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
@@ -506,6 +507,14 @@ export function HoldingForm() {
               go: () => {
                 closeForm()
                 setTimeout(() => navigate('/bingx'), 300)
+              },
+            },
+            {
+              id: 'ton',
+              meta: { icon: Wallet, color: TON_COLOR },
+              go: () => {
+                closeForm()
+                setTimeout(() => navigate('/ton'), 300)
               },
             },
           ].map((x) => (
