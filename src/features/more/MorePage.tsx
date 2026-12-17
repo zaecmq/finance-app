@@ -27,7 +27,7 @@ export function MorePage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const moneySummary = useMoneySummary()
-  const homeHare = usePrefs((s) => s.homeHare)
+  const assistantRow = usePrefs((s) => s.assistant && !s.homeHare)
   const showAssistant = useAssistant((s) => s.show)
   const icon = (Icon: LucideIcon, color: string) => (
     <span
@@ -111,7 +111,7 @@ export function MorePage() {
               onClick={() => navigate('/money')}
             />
             {/* the hare is hidden on Home → the assistant opens from here */}
-            {!homeHare && (
+            {assistantRow && (
               <ListRow
                 icon={icon(MessageCircleHeart, '#F472B6')}
                 title={t('more.assistant')}

@@ -23,7 +23,7 @@ export function HomeHare({ rates }: { rates: RatesToUAH | undefined }) {
   const { reaction, tick, react } = useHare()
   const hideAmounts = usePrefs((s) => s.hideAmounts)
   const chibiOn = usePrefs((s) => s.chibi)
-  const visible = usePrefs((s) => s.homeHare)
+  const visible = usePrefs((s) => s.homeHare && s.assistant)
   const showAssistant = useAssistant((s) => s.show)
   const [mountedAt] = useState(() => Date.now())
   const [night] = useState(() => new Date().getHours() < 6)

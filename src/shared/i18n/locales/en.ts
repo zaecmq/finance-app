@@ -1208,6 +1208,10 @@ const en: Messages = {
     act_open_reminders: 'Reminders',
   },
   ai: {
+    enabled: 'Assistant',
+    enabledHint:
+      'On — the hare on Home, the chat, a double tap on the chibi. Off — no assistant anywhere and no AI is used (the key stays saved).',
+    offNote: 'The assistant is off. Turn it on to use the chat and set up the AI again.',
     title: 'AI assistant',
     intro:
       'A smart assistant (Google Gemini): answers questions about the app and your money, and the hare reacts to the answer. It needs your own key — free on the developer tier. Without a key the app works as before.',

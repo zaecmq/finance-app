@@ -532,7 +532,8 @@ export function ChibiStrip() {
       return
     }
     const now = Date.now()
-    if (now - s.lastTap < 400) {
+    // a double tap opens the assistant (unless it's turned off: then it's just two hops)
+    if (now - s.lastTap < 400 && usePrefs.getState().assistant) {
       s.lastTap = 0
       // a moment later: the click that follows this tap must not land on the chat's
       // backdrop that appears under the finger (it would close the chat at once)

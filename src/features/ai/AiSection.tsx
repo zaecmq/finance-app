@@ -17,6 +17,7 @@ import { Switch } from '../../shared/ui/Switch'
 import { toast } from '../../shared/ui/Toast'
 import { hasSecret, readSecret, saveSecret } from '../security/secrets'
 import { rememberError } from '../assistant/ask'
+import { usePrefs } from '../../shared/prefs/store'
 import { AiError, askJson, listModels, pickModel, type ModelInfo } from './gemini'
 
 /** the i18n key for an AI error */
@@ -26,6 +27,7 @@ export const aiErrorKey = (e: unknown) =>
 /** Settings → AI: the Gemini key, the model, what the assistant may see. */
 export function AiSection() {
   const { t } = useTranslation()
+  const { assistant, setAssistant } = usePrefs()
   const secrets = useSetting('secrets')
   const model = useSetting('ai.model')
   const share = useSetting('ai.shareNumbers')
@@ -114,8 +116,27 @@ export function AiSection() {
     toast(t('ai.disconnected'))
   }
 
+  const master = (
+    <GlassCard className="flex items-center gap-3">
+      <span className="min-w-0 flex-1">
+        <span className="block font-medium">{t('ai.enabled')}</span>
+        <span className="block text-sm text-muted">{t('ai.enabledHint')}</span>
+      </span>
+      <Switch checked={assistant} onChange={setAssistant} label={t('ai.enabled')} />
+    </GlassCard>
+  )
+  // turned off: only the switch (and a word on how to get it back)
+  if (!assistant)
+    return (
+      <>
+        {master}
+        <p className="px-1 text-sm text-muted">{t('ai.offNote')}</p>
+      </>
+    )
+
   return (
     <>
+      {master}
       <GlassCard className="flex flex-col gap-3">
         <p className="text-sm leading-relaxed text-muted">{t('ai.intro')}</p>
         {!hasKey ? (
