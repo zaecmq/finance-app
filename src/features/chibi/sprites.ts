@@ -149,6 +149,8 @@ const FUR: Record<SkinId, Record<string, string>> = {
     l: '#56658a',
     M: '#2c3650',
     N: '#f59e0b',
+    n: '#d97706',
+    Y: '#fcd34d',
     F: '#f59e0b',
     f: '#d97706',
   },
@@ -210,7 +212,19 @@ function skinBase(skin: SkinId): Grid {
     for (let j = 0; j < 12; j++) g[j] = [...'.'.repeat(COLS)]
     if (skin === 'cat') paint(CAT_EARS, 8, 0)
     else if (skin === 'fox') paint(FOX_EARS, 4, 0)
-    else g[11] = [...'......KKKKKKKKKKKKKKKK......']
+    else
+      // a round head with a little tuft
+      paint(
+        [
+          '.............KK.............',
+          '............K..K............',
+          '..........KKKKKKKK..........',
+          '........KKLLLLLLLLKK........',
+          '.......KLlllLLLLLLLLK.......',
+        ],
+        7,
+        0,
+      )
   }
   if (skin === 'cat') {
     // tabby stripes on the forehead and cheeks, whiskers, a thin striped tail
@@ -243,13 +257,35 @@ function skinBase(skin: SkinId): Grid {
     paint(FOX_TAIL, 31, 20, true)
   }
   if (skin === 'penguin') {
-    // a white face round the eyes and the muzzle
-    for (let j = 16; j <= FACE_BOTTOM; j++)
-      for (let i = 0; i < COLS; i++) {
-        const dx = (i - 13.5) / 9.5
-        const dy = (j - 22) / 6
-        if (dx * dx + dy * dy < 1 && FUR_CELLS.has(g[j][i])) g[j][i] = 'W'
-      }
+    // a white heart-shaped face (two lobes round the eyes), an orange beak instead of
+    // the smile, yellow patches at the sides of the head, dark flippers
+    const inside = (i: number, j: number, cx: number, cy: number, rx: number, ry: number) =>
+      ((i - cx) / rx) ** 2 + ((j - cy) / ry) ** 2 < 1
+    for (let j = 15; j <= 28; j++)
+      for (let i = 0; i < COLS; i++)
+        if (
+          (inside(i, j, 8, 21, 4.6, 5) ||
+            inside(i, j, 19, 21, 4.6, 5) ||
+            inside(i, j, 13.5, 24.5, 8, 4.2)) &&
+          (FUR_CELLS.has(g[j][i]) || g[j][i] === 'E' || g[j][i] === 'W' || g[j][i] === 'r')
+        )
+          g[j][i] = g[j][i] === 'E' && j < 23 ? 'E' : g[j][i] === 'r' ? 'r' : 'W'
+    for (const [j, a, b] of [
+      [23, 12, 15],
+      [24, 13, 14],
+    ])
+      for (let i = a; i <= b; i++) g[j][i] = j === 23 ? 'N' : 'n'
+    for (const [j, i] of [
+      [20, 2],
+      [21, 2],
+      [21, 3],
+      [22, 2],
+      [22, 3],
+      [23, 2],
+      [23, 3],
+      [24, 3],
+    ])
+      for (const x of [i, COLS - 1 - i]) if (FUR_CELLS.has(g[j][x])) g[j][x] = 'Y'
   }
   return g
 }
@@ -279,13 +315,13 @@ function setEyes(g: Grid, rows: string[]) {
 function sprite(o: DrawOpts): Grid {
   const g = grid(o.skin)
   const isFace = (j: number, i: number) =>
-    j >= FACE_TOP && j <= FACE_BOTTOM && ['E', 'W', 'N', 'r'].includes(g[j][i])
+    j >= FACE_TOP && j <= FACE_BOTTOM && ['E', 'W', 'N', 'n', 'r'].includes(g[j][i])
   if (o.dizzy) setEyes(g, ['E.E', '.E.', 'E.E', '...'])
   else if (o.eyesClosed) setEyes(g, ['...', '...', 'EEE', '...'])
 
   if (o.back) {
-    for (let j = HEAD_TOP; j <= FACE_BOTTOM; j++)
-      for (let i = 0; i < COLS; i++) if (['E', 'W', 'N', 'r'].includes(g[j][i])) g[j][i] = 'L'
+    for (let j = HEAD_TOP; j <= FACE_BOTTOM + 1; j++)
+      for (let i = 0; i < COLS; i++) if (['E', 'W', 'N', 'n', 'r'].includes(g[j][i])) g[j][i] = 'L'
     // no drawstrings at the back
     for (let j = SHOULDER_ROW; j < LEGS_TOP; j++) g[j] = g[j].map((c) => (c === 'W' ? 'H' : c))
   } else if (o.look) {
