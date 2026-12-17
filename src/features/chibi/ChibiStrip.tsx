@@ -5,16 +5,30 @@ import { haptic } from '../../shared/lib/haptic'
 import { usePrefs } from '../../shared/prefs/store'
 import { useAssistant } from '../assistant/AssistantSheet'
 import { useHare, type Reaction } from '../hare/store'
-import { COLS, ROWS, drawChibi, drawIcon, type IconId } from './sprites'
+import {
+  COLS,
+  ROWS,
+  drawChibi,
+  drawDust,
+  drawIcon,
+  drawStars,
+  type DrawOpts,
+  type IconId,
+} from './sprites'
 
 const PX = 4
 const SW = COLS * PX
 const SH = ROWS * PX
 const H = SH + 22
 const HOLD_MS = 350
-/** the floating canvas used while the chibi is carried around (a bit of room for icons) */
-const OW = SW + 24
-const OH = SH + 24
+/** the floating canvas used outside the strip: room around the sprite for arms, stars, icons */
+const M = 18
+const OW = SW + M * 2
+const OH = SH + M * 2
+/** row of the shoulders (ears 4 + head 6) */
+const SHOULDER = 10 * PX
+const SPIN_HEAD = Math.PI * 2
+const SPIN_DIZZY = Math.PI * 4
 
 /** what the chibi does for each reaction the hare store can give */
 const ACT: Record<Reaction, { stop: boolean; jump: number; icon?: IconId; closed?: boolean }> = {
@@ -32,13 +46,25 @@ const ACT: Record<Reaction, { stop: boolean; jump: number; icon?: IconId; closed
   love: { stop: true, jump: 2, icon: 'heart' },
 }
 
-type Mode = 'walk' | 'held' | 'fall'
+/** walk: on the strip · held: carried · fall: let go above the strip ·
+ *  toLedge → hang → climb: let go below the strip, it grabs the edge and pulls itself up */
+type Mode = 'walk' | 'held' | 'fall' | 'toLedge' | 'hang' | 'climb'
+
+/** the head going round: front, turned, back, turned the other way */
+const LOOK: { look: number; back?: boolean }[] = [
+  { look: 0 },
+  { look: 2 },
+  { look: 0, back: true },
+  { look: -2 },
+]
 
 /**
  * The pixel chibi walking along a strip on Home. Reacts to the same events as the hare
  * (income, big expense, hidden sums, night, the assistant's answers).
- * Tap: hop · double tap: the assistant · press and hold: pick it up and carry it anywhere;
- * let go and it drops back onto the strip. "Reduce motion": stands still.
+ * Tap: hop · double tap: the assistant · press and hold: pick it up and carry it anywhere.
+ * Let go above the strip → falls (can be thrown), lands with a squash and dust;
+ * let go below → grabs the strip's edge and climbs up. Swing it round in circles → its head
+ * spins, more → dizzy for a while. "Reduce motion": stands still.
  */
 export function ChibiStrip() {
   const { t } = useTranslation()
@@ -63,10 +89,24 @@ export function ChibiStrip() {
     iconT: 0,
     lastTap: 0,
     mode: 'walk' as Mode,
-    // carried: the finger on screen; falling: from → to
-    px: 0,
-    py: 0,
-    fall: { x0: 0, y0: 0, x1: 0, y1: 0, t: 0 },
+    // outside the strip: the sprite's top-left corner on screen, speed
+    sx: 0,
+    sy: 0,
+    vx: 0,
+    vy: 0,
+    bounced: false,
+    // toLedge / hang / climb
+    from: { x: 0, y: 0 },
+    phaseT: 0,
+    // on the strip after landing
+    landT: 0,
+    slide: 0,
+    // spinning round while carried
+    spin: 0,
+    lastAngle: null as number | null,
+    headSpinT: 0,
+    dizzyT: 0,
+    samples: [] as { x: number; y: number; t: number }[],
     press: null as null | { x: number; y: number; timer: number },
   })
   const live = useRef({ skin, hoodie, reaction, hide })
@@ -114,71 +154,152 @@ export function ChibiStrip() {
     const ro = new ResizeObserver(fit)
     ro.observe(el)
 
+    /** back onto the strip at screen x */
+    const settle = (screenX: number) => {
+      const s = st.current
+      const rect = el.getBoundingClientRect()
+      s.x = Math.max(4, Math.min(w - SW - 4, screenX - rect.left))
+      s.mode = 'walk'
+      fl.style.display = 'none'
+    }
+
     const frame = () => {
       const s = st.current
       const { skin, hoodie, reaction, hide } = live.current
       const night = new Date().getHours() < 6
       const resting = hide || (reaction === 'idle' && night)
       s.t++
+      if (s.headSpinT > 0) s.headSpinT--
+      s.spin *= 0.996
+      const head = s.headSpinT > 0 ? LOOK[Math.floor(s.t / 4) % 4] : { look: 0 }
+      const dizzy = s.dizzyT > 0
+      const base: Omit<DrawOpts, 'x' | 'y' | 'frame'> = {
+        skin,
+        px: PX,
+        hoodie,
+        flip: s.dir < 0,
+        dizzy,
+        look: head.look,
+        back: head.back,
+      }
+
       ctx.clearRect(0, 0, w, H)
       ctx.fillStyle = hoodie + '40'
       ctx.fillRect(0, H - 2, w, 1)
 
+      // ---------- outside the strip: carried, falling, climbing ----------
       if (s.mode !== 'walk') {
-        // carried or falling: drawn on the floating canvas, the strip stays empty
-        let x = s.px
-        let y = s.py
+        const rect = el.getBoundingClientRect()
+        const ground = rect.top + H - 2 // the strip's line on screen
+        const standTop = ground - SH
+        const clampX = (x: number) => Math.max(rect.left + 4, Math.min(rect.right - SW - 4, x))
+        let armsTo: number | undefined
+        let legs = Math.floor(s.t / 5) % 2
+
         if (s.mode === 'fall') {
-          s.fall.t = Math.min(1, s.fall.t + 1 / 20)
-          x = s.fall.x0 + (s.fall.x1 - s.fall.x0) * s.fall.t
-          y = s.fall.y0 + (s.fall.y1 - s.fall.y0) * s.fall.t * s.fall.t
-          if (s.fall.t >= 1) {
-            // landed: back on the strip with a little bounce
-            const rect = el.getBoundingClientRect()
-            s.x = Math.max(4, Math.min(w - SW - 4, s.fall.x1 - rect.left - SW / 2))
-            s.mode = 'walk'
+          s.vy += 0.55
+          s.sx += s.vx
+          s.sy += s.vy
+          s.vx *= 0.985
+          if (s.sx < 0 || s.sx > window.innerWidth - SW) {
+            s.vx *= -0.5
+            s.sx = Math.max(0, Math.min(window.innerWidth - SW, s.sx))
+          }
+          if (s.sy >= standTop && s.vy > 0) {
+            if (s.vy > 9 && !s.bounced) {
+              // a hard landing bounces once
+              s.bounced = true
+              s.sy = standTop
+              s.vy = -s.vy * 0.32
+              haptic(10)
+            } else {
+              const vx = s.vx
+              settle(clampX(s.sx))
+              s.landT = 16
+              s.slide = Math.abs(vx) > 2 ? Math.max(-6, Math.min(6, vx)) : 0
+              s.pause = 40
+              haptic(14)
+            }
+          }
+        } else if (s.mode === 'toLedge') {
+          // a quick hop up to just under the edge
+          s.phaseT++
+          const k = Math.min(1, s.phaseT / 16)
+          const tx = clampX(s.from.x)
+          const ty = ground + 6
+          s.sx = s.from.x + (tx - s.from.x) * k
+          s.sy = s.from.y + (ty - s.from.y) * k - Math.sin(k * Math.PI) * 14
+          armsTo = k > 0.7 ? ground - s.sy : undefined
+          if (k >= 1) {
+            s.mode = 'hang'
+            s.phaseT = 0
+            haptic(8)
+          }
+        } else if (s.mode === 'hang') {
+          // hanging on by the paws, legs kicking, swinging a little
+          s.phaseT++
+          s.sx = clampX(s.sx) + Math.sin(s.phaseT / 6) * 0.6
+          s.sy = ground + 6
+          armsTo = ground - s.sy
+          legs = Math.floor(s.t / 4) % 2
+          if (s.phaseT > 34) {
+            s.mode = 'climb'
+            s.phaseT = 0
+          }
+        } else if (s.mode === 'climb') {
+          // pulls itself up over the edge
+          s.phaseT++
+          const k = Math.min(1, s.phaseT / 40)
+          const ease = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2
+          s.sy = ground + 6 + (standTop - (ground + 6)) * ease
+          if (s.sy + SHOULDER > ground) armsTo = ground - s.sy
+          legs = Math.floor(s.t / 6) % 2
+          if (k >= 1) {
+            settle(s.sx)
             s.jumpLeft = 1
             s.jumpT = 0
-            s.icon = 'bang'
-            s.iconT = 70
-            s.pause = 60
-            fl.style.display = 'none'
-            haptic(12)
+            s.icon = 'note'
+            s.iconT = 80
+            s.pause = 50
           }
         }
-        if (s.mode !== 'walk') {
+
+        if ((s.mode as Mode) !== 'walk') {
           fl.style.display = 'block'
-          fl.style.transform = `translate(${Math.round(x - OW / 2)}px, ${Math.round(y - 16)}px)`
+          fl.style.transform = `translate(${Math.round(s.sx - M)}px, ${Math.round(s.sy - M)}px)`
           fctx.clearRect(0, 0, OW, OH)
-          drawChibi(fctx, {
-            skin,
-            // legs kick while it hangs in the air
-            frame: Math.floor(s.t / 5) % 2,
-            x: (OW - SW) / 2,
-            y: 12,
-            px: PX,
-            flip: s.dir < 0,
-            hoodie,
-          })
-          if (s.mode === 'held') drawIcon(fctx, 'bang', OW - 14, 2, 2)
+          drawChibi(fctx, { ...base, frame: legs, x: M, y: M, armsTo })
+          if (dizzy || s.headSpinT > 0) drawStars(fctx, M + SW / 2 - 6, M + 4, s.t, 2)
+          if (s.mode === 'held' && !dizzy && s.headSpinT === 0)
+            drawIcon(fctx, 'bang', OW - 16, 2, 2)
         }
         raf = requestAnimationFrame(frame)
         return
       }
 
+      // ---------- on the strip ----------
       const act = ACT[reaction]
-      const still = reduce || resting || s.pause > 0 || act.stop || !!s.press
+      const still = reduce || resting || s.pause > 0 || act.stop || !!s.press || s.landT > 0
       if (s.pause > 0) s.pause--
+      if (s.dizzyT > 0) s.dizzyT--
+      if (s.slide) {
+        // skids a bit after being thrown sideways
+        s.x = Math.max(4, Math.min(w - SW - 4, s.x + s.slide))
+        s.slide *= 0.85
+        if (Math.abs(s.slide) < 0.2) s.slide = 0
+      }
       if (!still) {
-        s.x += s.dir * 0.45
+        // dizzy: wobbles about, changing its mind
+        const speed = dizzy ? 0.3 : 0.45
+        if (dizzy && s.t % 24 === 0 && Math.random() < 0.6) s.dir *= -1
+        s.x += s.dir * speed
         if (s.x < 4) s.dir = 1
         if (s.x > w - SW - 4) s.dir = -1
-        // sometimes stop for a bit, sometimes turn round
-        if (Math.random() < 0.003) s.pause = 80 + Math.random() * 120
-        if (Math.random() < 0.0015) s.dir *= -1
+        if (!dizzy && Math.random() < 0.003) s.pause = 80 + Math.random() * 120
+        if (!dizzy && Math.random() < 0.0015) s.dir *= -1
       }
       let jy = 0
-      if (s.jumpLeft > 0 && !reduce) {
+      if (s.jumpLeft > 0 && !reduce && s.landT === 0) {
         s.jumpT++
         jy = -Math.sin((s.jumpT / 22) * Math.PI) * 14
         if (s.jumpT >= 22) {
@@ -186,26 +307,29 @@ export function ChibiStrip() {
           s.jumpT = 0
         }
       }
-      const walkFrame = still ? 0 : Math.floor(s.t / 9) % 2
+      const walkFrame = still ? 0 : Math.floor(s.t / (dizzy ? 12 : 9)) % 2
       const bob = !still && walkFrame ? -1 : 0
       const y = H - 2 - SH + bob + jy
       const closed = hide || (resting && night) || !!act.closed
-      const blink = !closed && s.t % 240 > 232
+      const blink = !closed && !dizzy && s.t % 240 > 232
+      const squash = s.landT > 6 || !!s.press
+      if (s.landT > 0) {
+        drawDust(ctx, s.x + SW / 2, H - 2, 16 - s.landT, 2)
+        s.landT--
+      }
       drawChibi(ctx, {
-        skin,
+        ...base,
         frame: walkFrame,
-        eyesClosed: closed || blink,
-        x: s.x,
-        // pressed: squashed a little, so it's clear something is about to happen
-        y: s.press ? y + 2 : y,
-        px: PX,
-        flip: s.dir < 0,
-        hoodie,
+        eyesClosed: (closed || blink) && !dizzy,
+        x: s.x + (dizzy ? Math.round(Math.sin(s.t / 5)) : 0),
+        y,
+        squash,
       })
       if (handle.current) handle.current.style.transform = `translateX(${Math.round(s.x)}px)`
+      if (dizzy) drawStars(ctx, s.x + SW / 2 - 6, y + 4, s.t, 2)
       const icon = s.iconT > 0 ? s.icon : resting && night && !hide ? 'z' : null
       if (s.iconT > 0) s.iconT--
-      if (icon) {
+      if (icon && !dizzy) {
         const float = s.iconT > 0 ? (150 - s.iconT) / 25 : (s.t % 90) / 30
         drawIcon(ctx, icon, s.x + SW - 6, y - 12 - float, 2)
       }
@@ -218,13 +342,16 @@ export function ChibiStrip() {
     }
   }, [])
 
-  // ---------- touch: tap / double tap / hold and carry ----------
+  // ---------- touch: tap / double tap / hold, carry, spin, throw ----------
   const pickUp = () => {
     const s = st.current
     if (!s.press) return
     s.mode = 'held'
-    s.px = s.press.x
-    s.py = s.press.y
+    s.sx = s.press.x - SW / 2
+    s.sy = s.press.y - 10
+    s.samples = [{ x: s.press.x, y: s.press.y, t: performance.now() }]
+    s.spin = 0
+    s.lastAngle = null
     s.press = null
     haptic(20)
   }
@@ -234,9 +361,25 @@ export function ChibiStrip() {
     const el = canvas.current
     if (!el) return
     const rect = el.getBoundingClientRect()
-    const x1 = Math.max(rect.left + SW / 2 + 4, Math.min(rect.right - SW / 2 - 4, s.px))
-    s.fall = { x0: s.px, y0: s.py, x1, y1: rect.top + H - 2 - SH + 4, t: 0 }
-    s.mode = 'fall'
+    const ground = rect.top + H - 2
+    // speed of the finger over the last moment → a throw
+    const now = performance.now()
+    const recent = s.samples.filter((p) => now - p.t < 120)
+    const first = recent[0]
+    const last = recent[recent.length - 1]
+    const dt = first && last && last.t > first.t ? last.t - first.t : 0
+    s.vx = dt ? Math.max(-14, Math.min(14, ((last.x - first.x) / dt) * 16)) : 0
+    s.vy = dt ? Math.max(-16, Math.min(10, ((last.y - first.y) / dt) * 16)) : 0
+    s.bounced = false
+    if (Math.abs(s.spin) > SPIN_DIZZY) s.dizzyT = 360
+    if (s.sy > ground - SH + PX * 4) {
+      // let go below the strip: hop up and grab its edge
+      s.from = { x: s.sx, y: s.sy }
+      s.phaseT = 0
+      s.mode = 'toLedge'
+    } else {
+      s.mode = 'fall'
+    }
   }
 
   const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -249,9 +392,26 @@ export function ChibiStrip() {
   const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const s = st.current
     if (s.mode === 'held') {
-      if (e.clientX !== s.px) s.dir = e.clientX < s.px ? -1 : 1
-      s.px = e.clientX
-      s.py = e.clientY
+      const dx = e.clientX - (s.sx + SW / 2)
+      const dy = e.clientY - (s.sy + 10)
+      if (dx) s.dir = dx < 0 ? -1 : 1
+      // going round in circles: add up how much the direction of movement turns
+      if (Math.hypot(dx, dy) > 3) {
+        const a = Math.atan2(dy, dx)
+        if (s.lastAngle !== null) {
+          let d = a - s.lastAngle
+          if (d > Math.PI) d -= Math.PI * 2
+          if (d < -Math.PI) d += Math.PI * 2
+          s.spin += d
+          if (Math.abs(s.spin) > SPIN_HEAD) s.headSpinT = 40
+          if (Math.abs(s.spin) > SPIN_DIZZY) s.dizzyT = 360
+        }
+        s.lastAngle = a
+      }
+      s.sx = e.clientX - SW / 2
+      s.sy = e.clientY - 10
+      s.samples.push({ x: e.clientX, y: e.clientY, t: performance.now() })
+      if (s.samples.length > 8) s.samples.shift()
       return
     }
     // moved before the hold time → neither a pick-up nor a tap

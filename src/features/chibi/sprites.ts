@@ -66,6 +66,16 @@ export interface DrawOpts {
   /** walking frame 0 / 1 */
   frame: number
   eyesClosed?: boolean
+  /** swirly eyes after being spun round */
+  dizzy?: boolean
+  /** the face turned sideways (−2…2 cells) — for the spinning head */
+  look?: number
+  /** seen from behind (no face) */
+  back?: boolean
+  /** landing: crouched one row lower */
+  squash?: boolean
+  /** arms raised up to this height (local px above the sprite's top can be negative) */
+  armsTo?: number
   x: number
   y: number
   /** size of one pixel */
@@ -73,6 +83,37 @@ export interface DrawOpts {
   flip?: boolean
   /** hoodie colour (the accent), #rrggbb */
   hoodie: string
+}
+
+const FACE = new Set(['e', 'n', 'r'])
+const HEAD_DIZZY = [
+  '..oHHHooHHHo....',
+  '.oHbbbbbbbbHo...',
+  '.oHbeebbeebHo...',
+  '.oHbebbbbebHo...',
+  '.oHbbbnnbbbHo...',
+  '..oHbbbbbbHo....',
+]
+const CROUCH = ['..oLLLLLLLLo....']
+
+/** move (or hide) the face inside the head rows — the head turning round */
+function turnHead(rows: string[], look: number, back: boolean): string[] {
+  return rows.map((r) => {
+    const chars = [...r]
+    const face: [number, string][] = []
+    chars.forEach((c, i) => {
+      if (FACE.has(c)) {
+        face.push([i, c])
+        chars[i] = 'b'
+      }
+    })
+    if (!back)
+      for (const [i, c] of face) {
+        const j = i + look
+        if (chars[j] === 'b') chars[j] = c
+      }
+    return chars.join('')
+  })
 }
 
 export function drawChibi(ctx: CanvasRenderingContext2D, o: DrawOpts) {
@@ -87,21 +128,68 @@ export function drawChibi(ctx: CanvasRenderingContext2D, o: DrawOpts) {
     ...fur,
   }
   if (o.skin === 'penguin') pal.H = '#1f2937'
-  const rows = [
-    ...EARS[o.skin],
-    ...(o.eyesClosed ? HEAD_CLOSED : HEAD),
-    ...BODY,
-    ...LEGS[o.frame % 2],
-  ]
+  let head = o.eyesClosed ? HEAD_CLOSED : o.dizzy ? HEAD_DIZZY : HEAD
+  if (o.look || o.back) head = turnHead(head, o.look ?? 0, !!o.back)
+  const rows = o.squash
+    ? [...EARS[o.skin], ...head, ...BODY.slice(0, 3), ...CROUCH, '................']
+    : [...EARS[o.skin], ...head, ...BODY, ...LEGS[o.frame % 2]]
+  const yOff = o.squash ? o.px : 0
+  const cell = (i: number, j: number, c: string) => {
+    ctx.fillStyle = c
+    const xi = o.flip ? COLS - 1 - i : i
+    ctx.fillRect(Math.round(o.x + xi * o.px), Math.round(o.y + yOff + j * o.px), o.px, o.px)
+  }
+  // arms up (hanging on / climbing over a ledge): drawn behind the body
+  if (o.armsTo !== undefined) {
+    const shoulder = EARS.hare.length + HEAD.length // row of the shoulders
+    const top = Math.round(o.armsTo / o.px)
+    for (const col of [0, 13]) {
+      for (let j = top; j <= shoulder; j++) cell(col, j, j === top ? pal.b : pal.h)
+      cell(col + (col === 0 ? -1 : 1), top, pal.o)
+      cell(col, top - 1, pal.o)
+    }
+  }
   for (let j = 0; j < rows.length; j++) {
     const r = rows[j]
     for (let i = 0; i < COLS; i++) {
       const c = r[i]
       if (!c || c === '.') continue
-      ctx.fillStyle = pal[c] ?? '#ff00ff'
-      const xi = o.flip ? COLS - 1 - i : i
-      ctx.fillRect(Math.round(o.x + xi * o.px), Math.round(o.y + j * o.px), o.px, o.px)
+      cell(i, j, pal[c] ?? '#ff00ff')
     }
+  }
+}
+
+/** little stars going round the head when dizzy */
+export function drawStars(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  t: number,
+  k: number,
+) {
+  ctx.fillStyle = '#facc15'
+  for (let i = 0; i < 3; i++) {
+    const a = t / 8 + (i * Math.PI * 2) / 3
+    const x = cx + Math.cos(a) * k * 6
+    const y = cy + Math.sin(a) * k * 2
+    ctx.fillRect(Math.round(x), Math.round(y), k, k)
+    ctx.fillRect(Math.round(x - k), Math.round(y), k * 3, k / 2 > 1 ? k / 2 : 1)
+  }
+}
+
+/** a puff of dust on landing */
+export function drawDust(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  y: number,
+  t: number,
+  k: number,
+) {
+  ctx.fillStyle = '#a1a1aa99'
+  const spread = t * 1.2
+  for (const s of [-1, 1]) {
+    ctx.fillRect(Math.round(cx + s * (8 + spread) * 1), Math.round(y - k - t / 3), k, k)
+    ctx.fillRect(Math.round(cx + s * (14 + spread * 1.5)), Math.round(y - t / 2), k, k)
   }
 }
 
