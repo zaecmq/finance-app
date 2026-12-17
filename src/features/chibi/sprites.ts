@@ -178,6 +178,8 @@ export interface DrawOpts {
   dizzy?: boolean
   /** the face moved sideways (−2…2 cells): looking where it walks, the head spinning */
   look?: number
+  /** offended: frowning brows, narrowed eyes, a sad little mouth */
+  angry?: boolean
   /** seen from behind (no face) */
   back?: boolean
   /** landing: crouched, one row lower */
@@ -317,7 +319,29 @@ function sprite(o: DrawOpts): Grid {
   const isFace = (j: number, i: number) =>
     j >= FACE_TOP && j <= FACE_BOTTOM && ['E', 'W', 'N', 'n', 'r'].includes(g[j][i])
   if (o.dizzy) setEyes(g, ['E.E', '.E.', 'E.E', '...'])
-  else if (o.eyesClosed) setEyes(g, ['...', '...', 'EEE', '...'])
+  else if (o.angry) {
+    setEyes(g, ['...', 'EEE', 'EEE', '.EE'])
+    // brows sloping down towards the middle
+    for (const [j, i] of [
+      [17, 6],
+      [17, 7],
+      [18, 8],
+      [18, 9],
+    ])
+      for (const x of [i, COLS - 1 - i])
+        if (FUR_CELLS.has(g[j][x]) || g[j][x] === 'W') g[j][x] = 'E'
+    // the ω smile turns into a frown (a penguin keeps its beak)
+    if (o.skin !== 'penguin') {
+      for (const j of [24, 25]) for (let i = 10; i <= 17; i++) if (g[j][i] === 'E') g[j][i] = 'W'
+      for (const [j, i] of [
+        [25, 12],
+        [24, 13],
+        [24, 14],
+        [25, 15],
+      ])
+        g[j][i] = 'E'
+    }
+  } else if (o.eyesClosed) setEyes(g, ['...', '...', 'EEE', '...'])
 
   if (o.back) {
     for (let j = HEAD_TOP; j <= FACE_BOTTOM + 1; j++)
@@ -449,6 +473,8 @@ const ICONS: Record<string, { map: string[]; color: string }> = {
   bang: { map: ['yy', 'yy', 'yy', 'yy', '..', 'yy'], color: '#facc15' },
   drop: { map: ['.d.', 'ddd', 'ddd', '.d.'], color: '#60a5fa' },
   dots: { map: ['d.d.d'], color: '#a1a1aa' },
+  // the 'cross vein' of an angry cartoon character
+  anger: { map: ['aa.aa', 'a...a', '.....', 'a...a', 'aa.aa'], color: '#ef4444' },
   z: { map: ['zzz', '..z', '.z.', 'z..', 'zzz'], color: '#a5b4fc' },
   note: { map: ['..nn', '..n.', '..n.', 'nnn.', 'nn..'], color: '#c4b5fd' },
 }

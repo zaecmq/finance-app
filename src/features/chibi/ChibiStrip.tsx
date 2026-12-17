@@ -111,6 +111,12 @@ export function ChibiStrip() {
     lastAngle: null as number | null,
     headSpinT: 0,
     dizzyT: 0,
+    // offended after being thrown twice: frames left, times of the recent throws,
+    // taps to make up, a look over the shoulder
+    sulkT: 0,
+    throws: [] as number[],
+    sorry: 0,
+    glanceT: 0,
     samples: [] as { x: number; y: number; t: number }[],
     press: null as null | { x: number; y: number; timer: number },
   })
@@ -193,12 +199,14 @@ export function ChibiStrip() {
       const head: { look: number; back?: boolean } =
         s.headSpinT > 0 ? LOOK[Math.floor(s.t / 4) % 4] : { look: 0 }
       const dizzy = s.dizzyT > 0
+      const sulk = s.sulkT > 0
       const base: Omit<DrawOpts, 'x' | 'y' | 'frame'> = {
         skin,
         px: PX,
         hoodie,
         flip: s.dir < 0,
         dizzy,
+        angry: sulk && !dizzy,
         look: head.look,
         back: head.back,
       }
@@ -321,7 +329,19 @@ export function ChibiStrip() {
 
       // ---------- on the strip ----------
       const act = ACT[reaction]
-      const still = reduce || resting || s.pause > 0 || act.stop || !!s.press || s.landT > 0
+      // offended: stands with its back turned, now and then glaring over its shoulder
+      const sulking = sulk && !dizzy && s.landT === 0
+      if (s.sulkT > 0) {
+        s.sulkT--
+        if (s.sulkT === 0) {
+          s.throws = []
+          s.sorry = 0
+        }
+      }
+      if (s.glanceT > 0) s.glanceT--
+      const glance = sulking && (s.glanceT > 0 || s.sulkT % 300 < 60)
+      const still =
+        reduce || resting || sulking || s.pause > 0 || act.stop || !!s.press || s.landT > 0
       if (s.pause > 0) s.pause--
       if (s.dizzyT > 0) s.dizzyT--
       if (s.slide) {
@@ -369,12 +389,18 @@ export function ChibiStrip() {
         squash,
         // looks where it walks (the sprite is mirrored when walking left)
         look: head.look || head.back ? head.look : still || dizzy ? 0 : 1,
+        back: head.back || (sulking && !glance),
+        angry: sulking && glance,
       })
       if (handle.current) handle.current.style.transform = `translateX(${Math.round(s.x)}px)`
       if (dizzy) drawStars(ctx, s.x + SW / 2 - 6, y + HEAD_TOP * PX, s.t, 2)
       const icon = s.iconT > 0 ? s.icon : resting && night && !hide ? 'z' : null
       if (s.iconT > 0) s.iconT--
-      if (icon && !dizzy) {
+      if (sulking && (s.iconT === 0 || s.icon === 'anger')) {
+        // the anger mark pulses
+        const k = s.t % 40 < 20 ? 2 : 3
+        drawIcon(ctx, 'anger', s.x + SW - 14, y + PX * 13, k)
+      } else if (icon && !dizzy) {
         const float = s.iconT > 0 ? (150 - s.iconT) / 25 : (s.t % 90) / 30
         drawIcon(ctx, icon, s.x + SW - 6, y - 12 - float, 2)
       }
@@ -418,6 +444,15 @@ export function ChibiStrip() {
     s.vy = dt ? Math.max(-16, Math.min(10, ((last.y - first.y) / dt) * 16)) : 0
     s.bounced = false
     if (Math.abs(s.spin) > SPIN_DIZZY) s.dizzyT = 360
+    // thrown (not just put down): twice within a minute and a half → offended
+    if (Math.hypot(s.vx, s.vy) > 5) {
+      const t = Date.now()
+      s.throws = [...s.throws.filter((x) => t - x < 90_000), t]
+      if (s.throws.length >= 2) {
+        s.sulkT = Math.max(s.sulkT, 1500)
+        s.sorry = 0
+      }
+    }
     if (s.sy > ground - SH + PX * 4) {
       // let go below the strip: hop up and grab its edge
       s.from = { x: s.sx, y: s.sy }
@@ -477,6 +512,25 @@ export function ChibiStrip() {
     clearTimeout(s.press.timer)
     s.press = null
     haptic(8)
+    if (s.sulkT > 0) {
+      // offended: every tap is a 'sorry'; three and it makes up
+      s.sorry++
+      if (s.sorry >= 3) {
+        s.sulkT = 0
+        s.sorry = 0
+        s.throws = []
+        s.jumpLeft = 2
+        s.jumpT = 0
+        s.icon = 'heart'
+        s.iconT = 120
+        haptic(20)
+      } else {
+        s.glanceT = 45
+        s.icon = 'anger'
+        s.iconT = 45
+      }
+      return
+    }
     const now = Date.now()
     if (now - s.lastTap < 400) {
       s.lastTap = 0
