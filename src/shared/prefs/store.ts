@@ -29,6 +29,8 @@ interface PrefsState {
   /** the pixel chibi on Home */
   chibi: boolean
   chibiSkin: SkinId
+  /** the assistant hare's face on Home */
+  homeHare: boolean
   /** language of voice input; unset = the interface language */
   voiceLang?: Language
   hideAmounts: boolean
@@ -49,6 +51,7 @@ interface PrefsState {
   setChibi: (on: boolean) => void
   setChibiSkin: (s: SkinId) => void
   setVoiceLang: (l: Language) => void
+  setHomeHare: (on: boolean) => void
   toggleHideAmounts: () => void
   setDisplayCurrency: (c: string) => void
   setDisplayCurrencies: (list: string[]) => void
@@ -71,6 +74,7 @@ export const usePrefs = create<PrefsState>()(
       gradient: false,
       chibi: true,
       chibiSkin: 'hare',
+      homeHare: true,
       hideAmounts: false,
       displayCurrency: 'UAH',
       displayCurrencies: [...DISPLAY_CURRENCIES],
@@ -94,6 +98,7 @@ export const usePrefs = create<PrefsState>()(
       setChibi: (chibi) => set({ chibi }),
       setChibiSkin: (chibiSkin) => set({ chibiSkin }),
       setVoiceLang: (voiceLang) => set({ voiceLang }),
+      setHomeHare: (homeHare) => set({ homeHare }),
       toggleHideAmounts: () => set((s) => ({ hideAmounts: !s.hideAmounts })),
       setDisplayCurrency: (displayCurrency) => set({ displayCurrency }),
       setDisplayCurrencies: (displayCurrencies) =>

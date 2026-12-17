@@ -15,13 +15,15 @@ const BIG_EXPENSE = 2000_00
 
 /**
  * The hare on Home: reacts to what happens (new income, a big expense, hidden sums, night)
- * and opens the assistant on tap. No AI needed for these reactions.
+ * and opens the assistant on tap. No AI needed for these reactions. Can be hidden in
+ * Settings → Appearance; the event reactions keep running for the chibi.
  */
 export function HomeHare({ rates }: { rates: RatesToUAH | undefined }) {
   const { t } = useTranslation()
   const { reaction, tick, react } = useHare()
   const hideAmounts = usePrefs((s) => s.hideAmounts)
   const chibiOn = usePrefs((s) => s.chibi)
+  const visible = usePrefs((s) => s.homeHare)
   const showAssistant = useAssistant((s) => s.show)
   const [mountedAt] = useState(() => Date.now())
   const [night] = useState(() => new Date().getHours() < 6)
@@ -57,6 +59,9 @@ export function HomeHare({ rates }: { rates: RatesToUAH | undefined }) {
     if (hideAmounts) shown = 'shy'
     else if (night) shown = 'sleepy'
   }
+
+  // turned off: the reactions above still run (the chibi plays them), the face is not shown
+  if (!visible) return null
 
   return (
     <motion.button

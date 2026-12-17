@@ -567,6 +567,8 @@ const en: Messages = {
     },
   },
   more: {
+    assistant: 'Assistant',
+    assistantHint: 'Questions about your money and the app',
     cashbackHint: 'How much on each card, withdraw to an account',
     bingxHint: 'Exchange balance in savings, stock prices',
     marketsHint: 'Charts of currencies, crypto, stocks',
@@ -971,6 +973,9 @@ const en: Messages = {
     deleteTitle: 'Delete from the wishlist?',
   },
   hare: {
+    homeTitle: 'Assistant hare on Home',
+    homeHint:
+      'The hare in the top left. Turned off, open the assistant with a double tap on the chibi or from More',
     name: 'Bunny',
     gallery: 'Hare reactions',
     openGallery: 'See the hare reactions',

@@ -33,9 +33,17 @@ function SkinPreview({ skin, hoodie }: { skin: SkinId; hoodie: string }) {
 /** Settings → Appearance: the pixel character on Home (on/off, which one). */
 export function CharacterSection() {
   const { t } = useTranslation()
-  const { chibi, chibiSkin, accentBase, setChibi, setChibiSkin } = usePrefs()
+  const { chibi, chibiSkin, accentBase, setChibi, setChibiSkin, homeHare, setHomeHare } = usePrefs()
   return (
     <GlassCard className="flex flex-col gap-4">
+      <div className="flex items-center gap-3">
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium">{t('hare.homeTitle')}</span>
+          <span className="block text-sm text-muted">{t('hare.homeHint')}</span>
+        </span>
+        <Switch checked={homeHare} onChange={setHomeHare} label={t('hare.homeTitle')} />
+      </div>
+      <div className="h-px bg-line" />
       <div className="flex items-center gap-3">
         <span className="min-w-0 flex-1">
           <span className="block font-medium">{t('chibi.title')}</span>

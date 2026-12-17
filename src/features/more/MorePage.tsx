@@ -3,6 +3,7 @@ import {
   CalendarCheck,
   CandlestickChart,
   LineChart,
+  MessageCircleHeart,
   Coins,
   Gift,
   Landmark,
@@ -18,12 +19,16 @@ import { ListRow } from '../../shared/ui/Field'
 import { GlassCard, SectionTitle } from '../../shared/ui/GlassCard'
 import { Page } from '../../shared/ui/Page'
 import { useMoneySummary } from '../settings/SettingsPage'
+import { useAssistant } from '../assistant/AssistantSheet'
+import { usePrefs } from '../../shared/prefs/store'
 
 /** "More": the other money sections + a single way into Settings. */
 export function MorePage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const moneySummary = useMoneySummary()
+  const homeHare = usePrefs((s) => s.homeHare)
+  const showAssistant = useAssistant((s) => s.show)
   const icon = (Icon: LucideIcon, color: string) => (
     <span
       className="grid size-10 shrink-0 place-items-center rounded-xl"
@@ -105,6 +110,15 @@ export function MorePage() {
               subtitle={moneySummary}
               onClick={() => navigate('/money')}
             />
+            {/* the hare is hidden on Home → the assistant opens from here */}
+            {!homeHare && (
+              <ListRow
+                icon={icon(MessageCircleHeart, '#F472B6')}
+                title={t('more.assistant')}
+                subtitle={t('more.assistantHint')}
+                onClick={() => showAssistant()}
+              />
+            )}
           </GlassCard>
         </section>
 
