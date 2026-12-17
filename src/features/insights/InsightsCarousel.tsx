@@ -131,7 +131,13 @@ export function InsightsCarousel({ accountId }: { accountId?: string } = {}) {
     )
   if (r.cashback > 0)
     tiles.push(
-      <Tile key="cb" icon={BadgePercent} title={t('insights.cashbackShort')} tone="income">
+      <Tile
+        key="cb"
+        icon={BadgePercent}
+        title={t('insights.cashbackShort')}
+        tone="income"
+        onClick={() => navigate('/cashback')}
+      >
         <span className={`${value} text-income`}>+{m(r.cashback)}</span>
         <span className="truncate text-xs text-muted">{t('insights.thisMonth')}</span>
       </Tile>,

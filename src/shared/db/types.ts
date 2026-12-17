@@ -26,6 +26,12 @@ export interface Account extends BaseEntity {
   /** opening balance in minor units */
   initialBalance: number
   includeInTotal: boolean
+  /** cashback: tax taken when it is withdrawn, % (entered by the user) */
+  cashbackTax?: number
+  /** cashback: smallest amount that can be withdrawn (minor units), default 100 ₴ */
+  cashbackMin?: number
+  /** cashback: correction so the accrued amount matches the bank (minor units) */
+  cashbackAdjust?: number
   archived: boolean
   order: number
 }
@@ -66,7 +72,12 @@ export interface Transaction extends BaseEntity {
   debtId?: string
   /** a credit / installment payment */
   loanId?: string
+  /** cashback earned on this expense (minor units of the expense's currency) */
   cashback?: number
+  /** cashback withdrawal: from which card's cashback (account id) */
+  cashbackFrom?: string
+  /** cashback withdrawal: how much was taken off that card's cashback, before tax (its currency) */
+  cashbackGross?: number
   receiptImage?: Blob
 }
 

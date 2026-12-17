@@ -1,4 +1,5 @@
 import {
+  BadgePercent,
   CalendarCheck,
   CandlestickChart,
   LineChart,
@@ -79,6 +80,12 @@ export function MorePage() {
               title="Monobank"
               subtitle={t('mono.hint')}
               onClick={() => navigate('/monobank')}
+            />
+            <ListRow
+              icon={icon(BadgePercent, '#F59E0B')}
+              title={t('cashback.title')}
+              subtitle={t('more.cashbackHint')}
+              onClick={() => navigate('/cashback')}
             />
             <ListRow
               icon={icon(CandlestickChart, '#2DD4BF')}
