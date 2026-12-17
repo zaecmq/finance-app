@@ -383,19 +383,28 @@ function sprite(o: DrawOpts): Grid {
   return g
 }
 
-export function drawChibi(ctx: CanvasRenderingContext2D, o: DrawOpts) {
-  const fur = { ...FUR.hare, ...FUR[o.skin] }
+/** the colours of a skin, with the hoodie in the accent colour */
+export function chibiPalette(skin: SkinId, hoodie: string): Record<string, string> {
+  const fur = { ...FUR.hare, ...FUR[skin] }
   const pal: Record<string, string> = {
     K: '#2e2160',
     E: '#201432',
     W: '#f4f2fa',
     r: '#f6a8c6',
-    H: o.hoodie,
-    h: mix(o.hoodie, '#1a1030', 0.3),
+    H: hoodie,
+    h: mix(hoodie, '#1a1030', 0.3),
     ...fur,
   }
   pal.F = fur.F ?? fur.L
   pal.f = fur.f ?? fur.M
+  return pal
+}
+
+/** a fresh copy of a skin's whole sprite (letters), standing, facing front */
+export const chibiGrid = (skin: SkinId): string[][] => grid(skin)
+
+export function drawChibi(ctx: CanvasRenderingContext2D, o: DrawOpts) {
+  const pal = chibiPalette(o.skin, o.hoodie)
   const rows = sprite(o)
   // a crouch is shorter: keep the feet on the ground
   const yOff = (ROWS - rows.length) * o.px

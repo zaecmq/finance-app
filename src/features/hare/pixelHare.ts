@@ -1,36 +1,19 @@
 import type { Reaction } from './store'
-import { mix } from '../chibi/sprites'
+import { chibiGrid, chibiPalette, mix } from '../chibi/sprites'
 
 /**
- * The assistant as detailed pixel art: a 40×40 grid built from shapes (ears, head, hood,
- * muzzle, paws) that are rasterised cell by cell, shaded (light top-left, shade bottom-right)
- * and outlined. Expressions swap the eyes, brows, mouth, ears and paws.
+ * The assistant hare (17.12, after the user's picture): the bust of the same pixel hare
+ * as the chibi on Home — ears, face with a white muzzle, hoodie with strings — on a 36×36
+ * grid. Each reaction swaps the eyes, brows, mouth and blush, may add paws (waving,
+ * covering the eyes) and a small floating icon.
  */
-export const GRID = 40
+export const GRID = 36
+/** the chibi sprite (28 wide) sits in the middle; its rows 0…34 show (a bust) */
 const OX = 4
-const OY = 6
-
-const C = {
-  outline: '#2a1f4a',
-  fur: '#c4b5fd',
-  furShade: '#a78bfa',
-  furLight: '#ede9fe',
-  muzzle: '#f5f3ff',
-  inner: '#f9a8d4',
-  innerShade: '#f472b6',
-  eye: '#1e1b2e',
-  white: '#ffffff',
-  nose: '#f472b6',
-  mouth: '#4a1d3a',
-  tongue: '#fb7185',
-  blush: '#fbcfe8',
-  blushStrong: '#f9a8d4',
-  brow: '#7c6bc4',
-  tear: '#60a5fa',
-  yellow: '#facc15',
-  heart: '#f472b6',
-  grey: '#a1a1aa',
-}
+const OY = 1
+const ROWS_SHOWN = 35
+/** left edge of the icons' corner (top right) */
+const RX = GRID - 8
 
 export interface HareFrame {
   reaction: Reaction
@@ -44,271 +27,225 @@ export interface HareFrame {
 }
 
 type Cell = string | null
+type Grid = string[][]
 
-function ellipse(cx: number, cy: number, rx: number, ry: number, angle = 0) {
-  const cos = Math.cos(angle)
-  const sin = Math.sin(angle)
-  return (x: number, y: number) => {
-    const dx = x + 0.5 - cx
-    const dy = y + 0.5 - cy
-    const u = (dx * cos + dy * sin) / rx
-    const v = (-dx * sin + dy * cos) / ry
-    return { inside: u * u + v * v <= 1, u, v }
-  }
+// face places in the chibi's own cells
+const EYE_X = [7, 18]
+const EYE_Y = 19
+const MOUTH_TOP = 24
+
+/** 3×4 eye patterns for the left eye; the right one is mirrored */
+const EYES: Record<string, string[]> = {
+  normal: ['.EE', 'EWE', 'EEE', '.EE'],
+  closed: ['...', '...', 'EEE', '...'],
+  happy: ['...', '.E.', 'E.E', '...'],
+  wide: ['EEE', 'EWE', 'EEE', 'EEE'],
+  down: ['...', '...', 'EEE', '.EE'],
+  up: ['EWE', 'EEE', '.E.', '...'],
+  heart: ['v.v', 'vvv', '.v.', '...'],
+}
+/** mouths under the nose (rows 24…26, cols 10…17); '.' leaves the muzzle */
+const MOUTHS: Record<string, string[]> = {
+  smile: ['.E.EE.E.', '..E..E..', '........'],
+  open: ['..EEEE..', '..EttE..', '...EE...'],
+  flat: ['........', '..EEEE..', '........'],
+  frown: ['...EE...', '..E..E..', '........'],
+  o: ['...EE...', '...EE...', '........'],
+  wobbly: ['..E.E.E.', '.E.E.E..', '........'],
+}
+
+interface Look {
+  eyes: keyof typeof EYES
+  mouth: keyof typeof MOUTHS
+  /** brows: up in the middle (worried) or raised (surprised, thinking) */
+  brows?: 'worried' | 'raised'
+  blush?: 'strong'
+  paws?: 'wave' | 'eyes' | 'point'
+  icon?: 'heart' | 'z' | 'q' | 'bang' | 'drop' | 'tear' | 'stars' | 'bulb'
+}
+const LOOKS: Record<Reaction, Look> = {
+  idle: { eyes: 'normal', mouth: 'smile' },
+  wave: { eyes: 'happy', mouth: 'open', paws: 'wave' },
+  happy: { eyes: 'happy', mouth: 'open', blush: 'strong' },
+  celebrate: { eyes: 'happy', mouth: 'open', blush: 'strong', icon: 'stars' },
+  thinking: { eyes: 'up', mouth: 'flat', brows: 'raised', icon: 'q' },
+  explain: { eyes: 'normal', mouth: 'open', paws: 'point', icon: 'bulb' },
+  worried: { eyes: 'normal', mouth: 'wobbly', brows: 'worried', icon: 'drop' },
+  sad: { eyes: 'down', mouth: 'frown', brows: 'worried', icon: 'tear' },
+  surprised: { eyes: 'wide', mouth: 'o', brows: 'raised', icon: 'bang' },
+  shy: { eyes: 'closed', mouth: 'smile', blush: 'strong', paws: 'eyes' },
+  sleepy: { eyes: 'closed', mouth: 'o', icon: 'z' },
+  love: { eyes: 'heart', mouth: 'open', blush: 'strong', icon: 'heart' },
+}
+
+const EXTRA = {
+  v: '#f43f7a', // heart eyes
+  t: '#fb7185', // tongue
+  R: '#f490b8', // strong blush
+  b: '#60a5fa', // tear / sweat
+  y: '#facc15', // stars, bulb, "!"
+  g: '#c4b5fd', // "?" and "z"
+  p: '#f472b6', // floating heart
+}
+
+const FUR = new Set(['L', 'l', 'M'])
+
+function setEyes(g: Grid, pattern: string[]) {
+  EYE_X.forEach((x0, k) => {
+    for (let j = 0; j < 4; j++)
+      for (let t = 0; t < 3; t++) {
+        g[EYE_Y + j][x0 + t] = 'L'
+        const c = pattern[j][k ? 2 - t : t]
+        if (c !== '.') g[EYE_Y + j][x0 + t] = c
+      }
+  })
+}
+
+function setMouth(g: Grid, pattern: string[]) {
+  for (let j = 0; j < 3; j++)
+    for (let i = 0; i < 8; i++) {
+      const y = MOUTH_TOP + j
+      const x = 10 + i
+      if (g[y][x] === 'E') g[y][x] = 'W'
+      if (pattern[j][i] !== '.' && g[y][x] === 'W') g[y][x] = pattern[j][i]
+    }
+}
+
+/** paint a small map at grid position (x, y) of the 40×40 frame */
+function stamp(out: Cell[], pal: Record<string, string>, map: string[], x: number, y: number) {
+  map.forEach((row, j) =>
+    [...row].forEach((c, i) => {
+      const X = x + i
+      const Y = y + j
+      if (c === '.' || X < 0 || Y < 0 || X >= GRID || Y >= GRID) return
+      out[Y * GRID + X] = pal[c] ?? c
+    }),
+  )
+}
+
+/** a paw seen from the front, with pink pads */
+const PAW = ['.KKKKK.', 'KLlLLLK', 'KLPLPLK', 'KLLPLLK', 'KMLLLMK', '.KKKKK.']
+const SLEEVE = 'KjHHHhK'
+const ICONS: Record<NonNullable<Look['icon']>, string[]> = {
+  heart: ['.pp.pp.', 'ppppppp', 'ppppppp', '.ppppp.', '..ppp..', '...p...'],
+  z: ['gggg', '..g.', '.g..', 'gggg'],
+  q: ['.ggg.', 'g...g', '...g.', '..g..', '.....', '..g..'],
+  bang: ['yy', 'yy', 'yy', 'yy', '..', 'yy'],
+  drop: ['.b.', 'bbb', 'bbb', '.b.'],
+  tear: ['b', 'b'],
+  stars: ['.y.', 'yyy', '.y.'],
+  bulb: ['.yyy.', 'yyyyy', 'yyyyy', '.yyy.', '.KKK.', '..K..'],
 }
 
 export function renderHare(f: HareFrame): Cell[] {
-  const g: Cell[] = new Array(GRID * GRID).fill(null)
-  const set = (x: number, y: number, c: string) => {
-    const X = Math.round(x + OX)
-    const Y = Math.round(y + OY)
-    if (X >= 0 && Y >= 0 && X < GRID && Y < GRID) g[Y * GRID + X] = c
+  const look = LOOKS[f.reaction] ?? LOOKS.idle
+  const g = chibiGrid('hare')
+  const pal: Record<string, string> = { ...chibiPalette('hare', f.hoodie), ...EXTRA }
+  pal.j = mix(f.hoodie, '#ffffff', 0.25)
+
+  // face
+  const eyes = f.blink && look.eyes !== 'closed' && look.eyes !== 'heart' ? 'closed' : look.eyes
+  setEyes(g, EYES[eyes])
+  setMouth(g, MOUTHS[look.mouth])
+  if (look.brows) {
+    const cells =
+      look.brows === 'worried'
+        ? [
+            [17, 8],
+            [17, 9],
+            [18, 6],
+            [18, 7],
+          ]
+        : [
+            [17, 7],
+            [17, 8],
+            [17, 9],
+          ]
+    for (const [j, i] of cells) for (const x of [i, 27 - i]) if (FUR.has(g[j][x])) g[j][x] = 'E'
   }
-  /** fill a shape with light / base / shade by where the cell sits inside it */
-  const fill = (
-    shape: ReturnType<typeof ellipse>,
-    base: string,
-    shade: string,
-    light?: string,
-    only?: (x: number, y: number) => boolean,
-  ) => {
-    for (let y = -OY; y < GRID - OY; y++)
-      for (let x = -OX; x < GRID - OX; x++) {
-        const s = shape(x, y)
-        if (!s.inside || (only && !only(x, y))) continue
-        const k = s.u * 0.6 + s.v * 0.8
-        set(x, y, k > 0.55 ? shade : light && k < -0.7 ? light : base)
+  if (look.blush === 'strong')
+    for (const j of [23, 24])
+      for (let i = 4; i <= 8; i++)
+        for (const x of [i, 27 - i]) if (g[j][x] === 'r' || FUR.has(g[j][x])) g[j][x] = 'R'
+
+  // an ear twitch: the tip of the right ear leans out one cell
+  if (f.twitch)
+    for (let j = 0; j < 3; j++) {
+      g[j].splice(27, 1)
+      g[j].splice(17, 0, '.')
+    }
+
+  const out: Cell[] = new Array(GRID * GRID).fill(null)
+  for (let j = 0; j < ROWS_SHOWN; j++)
+    for (let i = 0; i < 28; i++) {
+      const c = g[j][i]
+      if (c && c !== '.') out[(j + OY) * GRID + i + OX] = pal[c] ?? null
+    }
+
+  // paws
+  const s = f.step
+  if (look.paws === 'eyes') {
+    // both paws over the eyes, the arms coming up across the chest
+    for (const side of [0, 1]) {
+      const px = side ? EYE_X[1] + OX - 2 : EYE_X[0] + OX - 2
+      const py = EYE_Y + OY - 1
+      for (let y = py + 5; y < GRID; y++) {
+        const off = Math.floor((y - py - 5) / 2)
+        stamp(out, pal, [SLEEVE], side ? px + off : px - off, y)
       }
-  }
-  const r = f.reaction
-  const hood = f.hoodie
-  const hoodShade = mix(hood, '#000000', 0.3)
-  const hoodLight = mix(hood, '#ffffff', 0.25)
-
-  // ---------- ears ----------
-  const droop = r === 'sad' || r === 'sleepy' || r === 'worried'
-  const tall = r === 'surprised' || r === 'celebrate'
-  const earL = droop
-    ? { cx: 7, cy: 12, a: -1.05 }
-    : { cx: 11, cy: tall ? 7 : 8.5, a: tall ? -0.05 : -0.18 }
-  const earR = droop
-    ? { cx: 25, cy: 12, a: 1.05 }
-    : { cx: 21, cy: tall ? 7 : 8.5, a: f.twitch ? 0.55 : tall ? 0.05 : 0.18 }
-  for (const e of [earL, earR]) {
-    fill(ellipse(e.cx, e.cy, 3.3, 8.6, e.a), C.fur, C.furShade, C.furLight)
-    fill(ellipse(e.cx + Math.sin(e.a) * 0.6, e.cy + 1, 1.5, 6, e.a), C.inner, C.innerShade)
-  }
-
-  // ---------- hood around the neck, then the hoodie ----------
-  fill(ellipse(16, 21, 12.5, 11), hoodShade, hoodShade, undefined, (_x, y) => y > 19)
-  fill(ellipse(16, 34.5, 12, 7.5), hood, hoodShade, hoodLight)
-  // strings
-  for (const sx of [13, 19]) for (let y = 29; y < 33; y++) set(sx, y, C.white)
-  set(13, 33, C.white)
-  set(19, 33, C.white)
-
-  // ---------- head ----------
-  fill(ellipse(16, 19, 10.5, 9.2), C.fur, C.furShade, C.furLight)
-  fill(ellipse(16, 23.2, 4.8, 3.2), C.muzzle, C.furLight)
-
-  // ---------- cheeks ----------
-  const blush = r === 'shy' || r === 'love' ? C.blushStrong : C.blush
-  for (const [x, y] of [
-    [9, 22],
-    [10, 22],
-    [22, 22],
-    [23, 22],
-  ])
-    set(x, y, blush)
-  if (r === 'shy' || r === 'love')
-    for (const [x, y] of [
-      [9, 23],
-      [10, 23],
-      [22, 23],
-      [23, 23],
-    ])
-      set(x, y, blush)
-
-  // ---------- eyes ----------
-  const eyes: [number, number][] = [
-    [12, 18],
-    [20, 18],
-  ]
-  const eyeOpen = (x: number, y: number, big = false) => {
-    const w = big ? 3 : 2
-    const h = big ? 4 : 3
-    for (let i = 0; i < w; i++)
-      for (let j = 0; j < h; j++) set(x + i - (big ? 1 : 0), y + j - (big ? 1 : 0), C.eye)
-    set(x - (big ? 1 : 0), y - (big ? 1 : 0), C.white)
-  }
-  const closed = f.blink || r === 'sleepy'
-  for (const [ex, ey] of eyes) {
-    if (r === 'shy') continue // paws cover the eyes
-    if (closed) {
-      set(ex - 1, ey + 1, C.eye)
-      set(ex, ey + 2, C.eye)
-      set(ex + 1, ey + 2, C.eye)
-      set(ex + 2, ey + 1, C.eye)
-    } else if (r === 'happy' || r === 'celebrate' || r === 'love') {
-      set(ex - 1, ey + 2, C.eye)
-      set(ex, ey + 1, C.eye)
-      set(ex + 1, ey + 1, C.eye)
-      set(ex + 2, ey + 2, C.eye)
-    } else if (r === 'surprised') {
-      eyeOpen(ex, ey, true)
-    } else if (r === 'thinking') {
-      // looking up and to the side
-      set(ex, ey, C.eye)
-      set(ex + 1, ey, C.eye)
-      set(ex + 1, ey - 1, C.white)
-      set(ex, ey + 1, C.eye)
-      set(ex + 1, ey + 1, C.eye)
-    } else if (r === 'sad') {
-      set(ex, ey + 1, C.eye)
-      set(ex + 1, ey + 1, C.eye)
-      set(ex, ey + 2, C.eye)
-      set(ex + 1, ey + 2, C.eye)
-      set(ex - 1, ey + 1, C.eye)
-      set(ex + 2, ey + 1, C.eye)
-    } else {
-      eyeOpen(ex, ey)
+      stamp(out, pal, PAW, px, py)
     }
-  }
-  // brows when worried / sad: the inner ends go up
-  if (r === 'worried' || r === 'sad') {
-    set(10, 16, C.brow)
-    set(11, 16, C.brow)
-    set(12, 15, C.brow)
-    set(22, 16, C.brow)
-    set(21, 16, C.brow)
-    set(20, 15, C.brow)
-  }
-
-  // ---------- nose & mouth ----------
-  set(15, 21, C.nose)
-  set(16, 21, C.nose)
-  const m = (pts: [number, number][], c = C.mouth) => pts.forEach(([x, y]) => set(x, y, c))
-  if (r === 'celebrate' || r === 'happy' || r === 'love' || r === 'wave') {
-    m([
-      [14, 23],
-      [15, 24],
-      [16, 24],
-      [17, 23],
-      [15, 23],
-      [16, 23],
-    ])
-    m(
-      [
-        [15, 24],
-        [16, 24],
-      ],
-      C.tongue,
-    )
-    m([[15, 25]])
-    m([[16, 25]])
-  } else if (r === 'surprised') {
-    m([
-      [15, 23],
-      [16, 23],
-      [15, 24],
-      [16, 24],
-    ])
-  } else if (r === 'sad' || r === 'worried') {
-    m([
-      [14, 24],
-      [15, 23],
-      [16, 23],
-      [17, 24],
-    ])
-  } else if (r === 'thinking' || r === 'sleepy') {
-    m([
-      [15, 23],
-      [16, 23],
-    ])
-  } else {
-    // the little "ω" rabbit mouth under the nose
-    m([
-      [13, 22],
-      [14, 23],
-      [15, 22],
-      [16, 22],
-      [17, 23],
-      [18, 22],
-    ])
+  } else if (look.paws === 'wave' || look.paws === 'point') {
+    // one paw raised beside the head; waving rocks it left and right
+    const dx = look.paws === 'wave' ? [0, 1, 2, 1][s % 4] : 1
+    const top = look.paws === 'wave' ? 15 : 20
+    // the arm goes up from the shoulder at the bottom to the paw
+    for (let y = top + 5; y < GRID; y++)
+      stamp(
+        out,
+        pal,
+        [SLEEVE],
+        dx - 1 + Math.round(((y - top - 5) * (4 - dx)) / (GRID - top - 6)),
+        y,
+      )
+    stamp(out, pal, PAW, dx - 1, top)
   }
 
-  // ---------- paws ----------
-  const paw = (x: number, y: number) => fill(ellipse(x, y, 2.4, 2.1), C.fur, C.furShade, C.furLight)
-  if (r === 'shy') {
-    paw(12.5, 19.5)
-    paw(20.5, 19.5)
-  } else if (r === 'thinking') {
-    paw(19.5, 26.5)
-  } else if (r === 'wave') {
-    const up = f.step % 2 === 0
-    paw(up ? 27 : 28, up ? 15 : 17)
-  } else if (r === 'explain') {
-    paw(27.5, 22)
-  } else if (r === 'celebrate') {
-    paw(5, f.step % 2 ? 15 : 17)
-    paw(27, f.step % 2 ? 17 : 15)
-  }
-
-  // ---------- tears / sweat ----------
-  if (r === 'sad') {
-    const ty = 21 + (f.step % 3)
-    set(11, ty, C.tear)
-    set(11, ty + 1, C.tear)
-  }
-  if (r === 'worried') {
-    set(26, 12, C.tear)
-    set(26, 13, C.tear)
-    set(25, 13, C.tear)
-  }
-
-  // ---------- outline around everything drawn so far ----------
-  const out: Cell[] = g.slice()
-  for (let y = 0; y < GRID; y++)
-    for (let x = 0; x < GRID; x++) {
-      if (g[y * GRID + x]) continue
-      const n =
-        (x > 0 && g[y * GRID + x - 1]) ||
-        (x < GRID - 1 && g[y * GRID + x + 1]) ||
-        (y > 0 && g[(y - 1) * GRID + x]) ||
-        (y < GRID - 1 && g[(y + 1) * GRID + x])
-      if (n) out[y * GRID + x] = C.outline
-    }
-
-  // ---------- floating marks (no outline) ----------
-  const mark = (map: string[], x0: number, y0: number, color: string) =>
-    map.forEach((row, j) => {
-      for (let i = 0; i < row.length; i++) {
-        if (row[i] === '.') continue
-        const X = x0 + i
-        const Y = y0 + j
-        if (X >= 0 && Y >= 0 && X < GRID && Y < GRID) out[Y * GRID + X] = color
-      }
-    })
-  const bob = f.step % 2
-  if (r === 'surprised') mark(['#', '#', '#', '.', '#'], 33, 3, C.yellow)
-  if (r === 'thinking') mark(['#.#.#'], 31, 5 - bob, C.grey)
-  if (r === 'sleepy') mark(['###', '..#', '.#.', '###'], 32, 3 - bob, '#a5b4fc')
-  if (r === 'love' || r === 'happy')
-    mark(['.#.#.', '#####', '.###.', '..#..'], 32, 3 - bob, C.heart)
-  if (r === 'explain') mark(['.#.', '###', '.#.'], 34, 9 - bob, C.yellow)
-  if (r === 'celebrate') {
-    const conf: [number, number, string][] = [
-      [3, 2, C.yellow],
-      [8, 1, C.heart],
-      [30, 2, '#34d399'],
-      [35, 6, C.yellow],
-      [1, 8, '#60a5fa'],
-      [37, 12, C.heart],
-    ]
-    for (const [x, y, c] of conf) {
-      const Y = (y + f.step * 2) % 14
-      out[Y * GRID + x] = c
-    }
+  // floating icon
+  const bob = s % 8 < 4 ? 0 : 1
+  switch (look.icon) {
+    case 'heart':
+      stamp(out, pal, ICONS.heart, RX, 6 - (s % 6))
+      break
+    case 'z':
+      stamp(out, pal, ICONS.z, RX, 8 - (Math.floor(s / 2) % 4))
+      stamp(out, pal, ICONS.z, RX + 3, 3 - (Math.floor(s / 2) % 3))
+      break
+    case 'q':
+      stamp(out, pal, ICONS.q, RX + 2, 4 + bob)
+      break
+    case 'bang':
+      stamp(out, pal, ICONS.bang, RX + 4, 3 + bob)
+      break
+    case 'bulb':
+      stamp(out, pal, ICONS.bulb, RX + 1, 3 + bob)
+      break
+    case 'drop':
+      stamp(out, pal, ICONS.drop, RX + 4, 15 + (s % 6))
+      break
+    case 'tear':
+      // a tear running down from the left eye
+      stamp(out, pal, ICONS.tear, EYE_X[0] + OX + 1, EYE_Y + OY + 4 + (s % 5))
+      break
+    case 'stars':
+      for (const [x, y, k] of [
+        [1, 5, 0],
+        [RX + 3, 3, 1],
+        [GRID - 3, 14, 2],
+        [0, 17, 3],
+      ])
+        if ((s + k) % 4 < 3) stamp(out, pal, ICONS.stars, x, y + ((s + k) % 2))
+      break
   }
   return out
 }
