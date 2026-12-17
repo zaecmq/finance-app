@@ -12,6 +12,7 @@ import { PixelHare } from '../hare/PixelHare'
 import { useHare } from '../hare/store'
 import { useRates } from '../rates/useRates'
 import { useSpeech } from '../voice/useSpeech'
+import { useVoiceLang } from '../../shared/prefs/store'
 import { LockedKeyError, NoKeyError, askAssistant, rememberError } from './ask'
 import type { AssistantAction } from './guide'
 
@@ -68,7 +69,7 @@ export function AssistantSheet() {
   const showTx = useTxSheet((s) => s.show)
   const showQuick = useQuickSheet((s) => s.show)
   const { rates } = useRates()
-  const speech = useSpeech(i18n.language)
+  const speech = useSpeech(useVoiceLang())
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const list = useRef<HTMLDivElement>(null)

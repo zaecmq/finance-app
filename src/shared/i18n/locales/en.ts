@@ -1233,6 +1233,7 @@ const en: Messages = {
     err_other: 'The AI could not answer — try again',
   },
   voice: {
+    lang: 'Voice language',
     offlineTitle: 'Voice input without the internet',
     offline_checking: 'Checking…',
     offline_available: 'Available: the phone recognises speech by itself, offline.',

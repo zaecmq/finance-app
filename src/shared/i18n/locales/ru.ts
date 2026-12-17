@@ -1233,6 +1233,7 @@ const ru: Messages = {
     err_other: 'ИИ не смог ответить — попробуй ещё раз',
   },
   voice: {
+    lang: 'Язык голоса',
     offlineTitle: 'Голосовой ввод без интернета',
     offline_checking: 'Проверяю…',
     offline_available: 'Доступен: телефон распознаёт речь сам, без интернета.',

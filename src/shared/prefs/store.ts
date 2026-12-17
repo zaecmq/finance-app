@@ -29,6 +29,8 @@ interface PrefsState {
   /** the pixel chibi on Home */
   chibi: boolean
   chibiSkin: SkinId
+  /** language of voice input; unset = the interface language */
+  voiceLang?: Language
   hideAmounts: boolean
   /** currency of totals; one of displayCurrencies */
   displayCurrency: string
@@ -46,6 +48,7 @@ interface PrefsState {
   setGradient: (g: boolean) => void
   setChibi: (on: boolean) => void
   setChibiSkin: (s: SkinId) => void
+  setVoiceLang: (l: Language) => void
   toggleHideAmounts: () => void
   setDisplayCurrency: (c: string) => void
   setDisplayCurrencies: (list: string[]) => void
@@ -90,6 +93,7 @@ export const usePrefs = create<PrefsState>()(
       setGradient: (gradient) => set({ gradient }),
       setChibi: (chibi) => set({ chibi }),
       setChibiSkin: (chibiSkin) => set({ chibiSkin }),
+      setVoiceLang: (voiceLang) => set({ voiceLang }),
       toggleHideAmounts: () => set((s) => ({ hideAmounts: !s.hideAmounts })),
       setDisplayCurrency: (displayCurrency) => set({ displayCurrency }),
       setDisplayCurrencies: (displayCurrencies) =>
@@ -106,3 +110,6 @@ export const usePrefs = create<PrefsState>()(
     { name: 'ui-prefs', version: 1 },
   ),
 )
+
+/** the language voice input listens for (the interface language unless picked) */
+export const useVoiceLang = (): Language => usePrefs((s) => s.voiceLang ?? s.language)

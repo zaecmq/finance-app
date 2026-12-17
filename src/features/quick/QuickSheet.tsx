@@ -1,6 +1,8 @@
 import { ArrowLeftRight, Check, Mic, PencilLine, Plus, Square } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSpeech } from '../voice/useSpeech'
+import { VoiceLangPicker } from '../voice/VoiceLang'
+import { useVoiceLang } from '../../shared/prefs/store'
 import { prepareSpoken } from '../voice/words'
 import { useTranslation } from 'react-i18next'
 import { useAccountSheet, useQuickSheet, useTxSheet } from '../../app/nav'
@@ -32,7 +34,8 @@ export function QuickSheet() {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const { open, text: initial, voice: voiceOnOpen, hide } = useQuickSheet()
-  const speech = useSpeech(lang)
+  const voiceLang = useVoiceLang()
+  const speech = useSpeech(voiceLang)
   const showDraft = useTxSheet((s) => s.showDraft)
   const showAccount = useAccountSheet((s) => s.show)
   const accounts = useAccounts()
@@ -172,6 +175,11 @@ export function QuickSheet() {
         </div>
         {speech.listening && (
           <p className="-mt-1 px-1 text-sm text-lavender">{t('voice.listening')}</p>
+        )}
+        {speech.supported && !speech.listening && (
+          <div className="-mt-1 px-1">
+            <VoiceLangPicker />
+          </div>
         )}
 
         {!text.trim() && (

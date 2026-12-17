@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { offlineVoiceStatus, speechSupported } from '../voice/useSpeech'
+import { VoiceLangPicker } from '../voice/VoiceLang'
 import { AiSection } from '../ai/AiSection'
 import { useTranslation } from 'react-i18next'
 import { LookSection } from './LookSection'
@@ -27,7 +28,7 @@ import { CharacterSection } from '../chibi/CharacterSection'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { setSetting, useSetting } from '../../shared/db/settings'
 import { APP_PHASE, APP_VERSION } from '../../shared/config'
-import { usePrefs, type Language, type ThemeMode } from '../../shared/prefs/store'
+import { usePrefs, useVoiceLang, type Language, type ThemeMode } from '../../shared/prefs/store'
 import { isStandalone, useInstallPrompt } from '../../shared/pwa/install'
 import { usePersistState } from '../../shared/pwa/storage'
 import { GlassCard, SectionTitle } from '../../shared/ui/GlassCard'
@@ -270,9 +271,10 @@ function Appearance() {
   )
 }
 
-/** Can voice input work without the internet on this phone (on-device language pack)? */
+/** Voice input: which language it listens for, and can it work without the internet here. */
 function VoiceOffline() {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
+  const lang = useVoiceLang()
   const [status, setStatus] = useState<string>('checking')
   useEffect(() => {
     if (!speechSupported()) {
@@ -280,18 +282,22 @@ function VoiceOffline() {
       return
     }
     let alive = true
-    void offlineVoiceStatus(i18n.language).then((s) => alive && setStatus(s))
+    setStatus('checking')
+    void offlineVoiceStatus(lang).then((s) => alive && setStatus(s))
     return () => {
       alive = false
     }
-  }, [i18n.language])
+  }, [lang])
   if (status === 'none') return null
   return (
-    <GlassCard className="flex flex-col gap-1">
-      <p className="font-medium">{t('voice.offlineTitle')}</p>
-      <p className="text-sm text-muted">
-        {t(`voice.offline_${status}` as 'voice.offline_available')}
-      </p>
+    <GlassCard className="flex flex-col gap-3">
+      <VoiceLangPicker full />
+      <div className="flex flex-col gap-1">
+        <p className="font-medium">{t('voice.offlineTitle')}</p>
+        <p className="text-sm text-muted">
+          {t(`voice.offline_${status}` as 'voice.offline_available')}
+        </p>
+      </div>
     </GlassCard>
   )
 }
