@@ -1,113 +1,110 @@
 /**
- * Pixel-art chibi drawn after the user's own sketch (17.12): a front-facing little animal
- * in a shirt with a white patch. One body for every skin; ears, colours and a few face
- * details differ. The shirt takes the app's accent colour.
+ * Pixel-art chibi drawn after the user's second sketch (17.12): a round-headed animal with
+ * angled ears, shiny eyes, a white muzzle with a little ω smile, blush, and a hoodie with
+ * drawstrings. One body for every skin; the ears, colours and a few details differ.
+ * The hoodie takes the app's accent colour.
  *
- * Letters: K outline · L fur · M fur shade · d fur dark · P / p inner ear · B ear tip ·
- *          E eye · N nose · W muzzle · r blush · H shirt · h shirt shade · S patch ·
- *          A / a paws · F / f feet
+ * Letters: K outline · L fur · l fur light · M fur shade · P / q inner ear · B ear tip ·
+ *          E eye / mouth · W muzzle, eye glint, drawstrings · N nose · r blush ·
+ *          H hoodie · h hoodie shade · F / f feet
  */
 export type SkinId = 'hare' | 'cat' | 'fox' | 'penguin'
 export const SKINS: SkinId[] = ['hare', 'cat', 'fox', 'penguin']
 
-export const COLS = 18
-export const ROWS = 28
+const BASE = [
+  '.....KKK.............KKK....',
+  '....KllLK...........KlllK...',
+  '...KllLLLK.........KllLLLK..',
+  '...KlLLLLLK.......KlLLLLLK..',
+  '...KlLPqLLK......KlLLqPLLK..',
+  '...KlLPPqLK......KlLqPPLLK..',
+  '...KlLPPqLLK....KlLLqPPLLK..',
+  '...KLLPPPqLK....KLLqPPPLK...',
+  '....KLPPPqLK....KLLqPPLLK...',
+  '....KLLPPqLM....KLqPPPLK....',
+  '.....KLPqqLMKKKKMLqqPLLK....',
+  '.....KLLqqlllllLLLqqLLK.....',
+  '......KLllllLLLLLLLLMK......',
+  '......KllllLLLLLLLLLLK......',
+  '.....KlllLLLLLLLLLLLLLK.....',
+  '....KlllLLLLLLLLLLLLLLLK....',
+  '....KlLLLLLLLLLLLLLLLLLK....',
+  '...KlLLLLLLLLLLLLLLLLLLLK...',
+  '...KLLLLLLLLLLLLLLLLLLLLK...',
+  '...KLLLLEELLLLLLLLEELLLLK...',
+  '..KLLLLEWELLLLLLLLEWELLLMK..',
+  '.KlLLLLEEELLLLLLLLEEELLLMMK.',
+  '.KLLLLLLEEWWWWWWWWEELLLLLMK.',
+  '.KLLLrrrLWWWWNNWWWWLrrrLLMK.',
+  '.KLLLrrrLWWEWEEWEWWLrrrLMMK.',
+  '.KMMLLLLLWWWEWWEWWWLLLLLMMK.',
+  '..KMMLLLLLWWWWWWWWLLLLLMMK..',
+  '...KMMMLLLLWWWWWWLLLLMMMK...',
+  '....KKMMMLLLLLLLLLLMMMKK....',
+  '....KhKKKKMMMMMMMMKKKKhK....',
+  '....KhHHHHKKMMMMKKHHHHhK....',
+  '.....KKKHHHHKMHKHHHHKKK.....',
+  '....KHHhKhWhHKKHhWhhhHHK....',
+  '...KHHHHHHWHHHHHHWHHHHHHK...',
+  '..KHHHKHHHWHHHHHHWHHHKHHHK..',
+  '..KHHhKHHHWHHHHHHWHHHKhHHK..',
+  '.KLKHhKHHHWHHHHHHWHHHKhHKLK.',
+  '.KLLKKHHHHKHHHHHHKHHHHKhLLK.',
+  '.KLLMKHHHHHHHHHHHHHHHHKMLLK.',
+  '..KKKKhHHHHHHHHHHHHHHhKKKK..',
+  '.....KhhHHHHHHHHHHHHhhK.....',
+  '.....KhhhhHHHHHHHhhhhhK.....',
+  '......KhhhhhhhhhhhhhhK......',
+  '......KKMMMKKKKKKMMMKK......',
+  '.......KLLMMK..KMMLLK.......',
+  '......KLLLLMK..KMLLLLK......',
+  '.......KKKKK....KKKKK.......',
+]
+export const COLS = 28
+export const ROWS = BASE.length
 /** first row of the head (under the ears) and of the shoulders */
-export const HEAD_TOP = 8
-export const SHOULDER_ROW = 19
+export const HEAD_TOP = 12
+export const SHOULDER_ROW = 32
+/** the face: eyes, muzzle, blush */
+const FACE_TOP = 19
+const FACE_BOTTOM = 27
+const LEGS_TOP = 43
+const EYES = [7, 18]
 
-const EARS: Record<SkinId, string[]> = {
-  hare: [
-    '...KKK......KKK...',
-    '..KLLLK....KLLLK..',
-    '..KMMMK....KMMMK..',
-    '..KpPMK....KMPpK..',
-    '..KpPMK....KMPpK..',
-    '..KpPMK....KMPpK..',
-    '..KpPMK....KMPpK..',
-    '..KdMMKKKKKKMMdK..',
-  ],
-  cat: [
-    '..................',
-    '..................',
-    '..................',
-    '..................',
-    '..K............K..',
-    '..KLK........KLK..',
-    '..KpLK......KLpK..',
-    '..KdpLKKKKKKLpdK..',
-  ],
-  fox: [
-    '..................',
-    '..................',
-    '..................',
-    '..K............K..',
-    '..KBK........KBK..',
-    '..KBLK......KLBK..',
-    '..KLpLK....KLpLK..',
-    '..KdpLLKKKKLLpdK..',
-  ],
-  penguin: [
-    '..................',
-    '..................',
-    '..................',
-    '..................',
-    '..................',
-    '..................',
-    '..................',
-    '..KKKKKKKKKKKKKK..',
-  ],
-}
-
-const HEAD = [
-  '.KdMLLLLLLLLLLMdK.',
-  '.KMLLLLLLLLLLLLMK.',
-  'KMLLLLLLLLLLLLLLMK',
-  'KMLLLELLLLLLELLLMK',
-  'KMLLLELLLLLLELLLMK',
-  'KMLLLELLLLLLELLLMK',
-  'KMLLLLLLNNLLLLLLMK',
-  'KdMLLLLLLLLLLLLMdK',
-  '.KKMLLLLLLLLLLMKK.',
-  '...KMLLLLLLLLMK...',
+const CAT_EARS = [
+  '.....K................K.....',
+  '.....KK..............KK.....',
+  '.....KlK............KLK.....',
+  '.....KlPK..........KPLK.....',
+  '.....KLPqK........KqPLK.....',
+  '.....KLqPLlllllLLLLPqLK.....',
 ]
-const BODY = [
-  '..KHhhhhhhhhhhHK..',
-  '.KHHHHHHHHHHHHHHK.',
-  'KHHHhHHSSSSHHhHHHK',
-  'KAHKHHHSSSSHHHKHAK',
-  'KAaKHHHSSSSHHHKaAK',
-  '.KKhHHHHHHHHHHhKK.',
-  '..KhhhhhhhhhhhhK..',
+const FOX_EARS = [
+  '.....K................K.....',
+  '.....KBK............KBK.....',
+  '.....KBBK..........KBBK.....',
+  '.....KlPLK........KLPLK.....',
+  '.....KLPqLK......KLqPLK.....',
+  '.....KLqPLlllllLLLLPqLK.....',
 ]
-/** walking: 0 left foot up · 1 standing · 2 right foot up · 3 standing */
-const LEGS = [
-  ['..KFFfKKKKKKfffK..', '...KKK.....KfFFK..', '............KKK...'],
-  ['..KfffKKKKKKfffK..', '..KFFfK....KfFFK..', '...KKK......KKK...'],
-  ['..KfffKKKKKKfFFK..', '..KFFfK.....KKK...', '...KKK............'],
-]
-const CROUCH = ['..KFFfKKKKKKfFFK..', '...KKK......KKK...']
 
 const FUR: Record<SkinId, Record<string, string>> = {
-  hare: { L: '#b1aaf3', M: '#9995e6', d: '#7257c4', P: '#fe73ab', p: '#fe95c2', N: '#fd579a' },
-  cat: { L: '#fbc78a', M: '#f0a35a', d: '#d27f2e', P: '#fe73ab', p: '#fe95c2', N: '#fd579a' },
+  hare: { L: '#b2a6f4', l: '#d4ccf6', M: '#9284f0', P: '#f4a6c4', q: '#e4729c', N: '#e4729c' },
+  cat: { L: '#fbc78a', l: '#fde0b8', M: '#eba45c', P: '#f4a6c4', q: '#e4729c', N: '#e4729c' },
   fox: {
     L: '#fb923c',
-    M: '#ea7a24',
-    d: '#c2410c',
+    l: '#fdba74',
+    M: '#e0731f',
     P: '#fde2cc',
-    p: '#fde2cc',
+    q: '#f6c39e',
     B: '#3b2a24',
     N: '#211d35',
-    W: '#fff4ea',
   },
   penguin: {
-    L: '#f8fafc',
-    M: '#334155',
-    d: '#1e293b',
+    L: '#3d4a66',
+    l: '#56658a',
+    M: '#2c3650',
     N: '#f59e0b',
-    A: '#334155',
-    a: '#1e293b',
     F: '#f59e0b',
     f: '#d97706',
   },
@@ -128,14 +125,14 @@ export function mix(hex: string, to: string, t: number): string {
 
 export interface DrawOpts {
   skin: SkinId
-  /** walking frame 0…3 (1 and 3 = both feet down) */
+  /** walking frame 0…3 (0 left foot up · 2 right foot up · 1, 3 both down) */
   frame: number
   eyesClosed?: boolean
   /** cross eyes after being spun round */
   dizzy?: boolean
   /** the face moved sideways (−2…2 cells): looking where it walks, the head spinning */
   look?: number
-  /** seen from behind (no face, no patch) */
+  /** seen from behind (no face) */
   back?: boolean
   /** landing: crouched, one row lower */
   squash?: boolean
@@ -146,116 +143,120 @@ export interface DrawOpts {
   /** size of one pixel */
   px: number
   flip?: boolean
-  /** shirt colour (the accent), #rrggbb */
+  /** hoodie colour (the accent), #rrggbb */
   hoodie: string
 }
 
-/** skin details painted over the shared head */
-function skinHead(skin: SkinId, rows: string[][]) {
-  if (skin === 'penguin') {
-    // dark cap over the top of the head, white face below
-    for (const j of [0, 1]) rows[j] = rows[j].map((c) => (c === 'L' ? 'M' : c))
-    for (let i = 0; i < COLS; i++) if (i <= 3 || i >= 14) if (rows[2][i] === 'L') rows[2][i] = 'M'
-  } else if (skin === 'fox') {
-    // white cheeks
-    for (const [j, a, b] of [
-      [6, 2, 4],
-      [7, 2, 5],
-      [8, 3, 6],
-      [6, 13, 15],
-      [7, 12, 15],
-      [8, 11, 14],
-    ])
-      for (let i = a; i <= b; i++) if (rows[j][i] === 'L') rows[j][i] = 'W'
-  } else if (skin === 'cat') {
-    // stripes on the forehead
-    for (const [j, i] of [
-      [0, 8],
-      [0, 9],
-      [1, 7],
-      [1, 10],
-    ])
-      rows[j][i] = 'M'
+type Grid = string[][]
+const FUR_CELLS = new Set(['L', 'l', 'M'])
+
+/** the skin's ears and face details on the shared body (built once per skin) */
+function skinBase(skin: SkinId): Grid {
+  const g = BASE.map((r) => [...r])
+  // feet get their own letters (a penguin has orange feet)
+  for (let j = LEGS_TOP; j < g.length; j++)
+    g[j] = g[j].map((c) => (c === 'L' || c === 'l' ? 'F' : c === 'M' ? 'f' : c))
+  const ears = skin === 'cat' ? CAT_EARS : skin === 'fox' ? FOX_EARS : null
+  if (ears || skin === 'penguin') {
+    for (let j = 0; j < 12; j++) g[j] = [...'.'.repeat(COLS)]
+    if (ears) ears.forEach((r, k) => (g[6 + k] = [...r]))
+    else g[11] = [...'......KKKKKKKKKKKKKKKK......']
   }
+  if (skin === 'penguin') {
+    // a white face round the eyes and the muzzle
+    for (let j = 16; j <= FACE_BOTTOM; j++)
+      for (let i = 0; i < COLS; i++) {
+        const dx = (i - 13.5) / 9.5
+        const dy = (j - 22) / 6
+        if (dx * dx + dy * dy < 1 && FUR_CELLS.has(g[j][i])) g[j][i] = 'W'
+      }
+  }
+  return g
+}
+const SKIN_GRID = new Map<SkinId, Grid>()
+function grid(skin: SkinId): Grid {
+  let g = SKIN_GRID.get(skin)
+  if (!g) {
+    g = skinBase(skin)
+    SKIN_GRID.set(skin, g)
+  }
+  return g.map((r) => [...r])
 }
 
-const EYE_L = 5
-const EYE_R = 12
-const FACE = new Set(['E', 'N', 'r'])
-
-/** the head rows with eyes as asked, then moved (or hidden) for the head turning round */
-function face(o: DrawOpts): string[] {
-  const rows = HEAD.map((r) => [...r])
-  skinHead(o.skin, rows)
-  const fur = (j: number, i: number) => (rows[j][i] === 'E' ? 'L' : rows[j][i])
-  if (o.dizzy) {
-    // little crosses
-    for (const c of [EYE_L, EYE_R]) {
-      for (const j of [3, 4, 5]) rows[j][c] = fur(j, c)
-      for (const [dj, di] of [
-        [3, -1],
-        [3, 1],
-        [4, 0],
-        [5, -1],
-        [5, 1],
-      ])
-        rows[dj][c + di] = 'E'
-    }
-  } else if (o.eyesClosed) {
-    // a short line, and a blush
-    for (const c of [EYE_L, EYE_R]) for (const j of [3, 4]) rows[j][c] = fur(j, c)
-    rows[5][EYE_L - 1] = 'E'
-    rows[5][EYE_R + 1] = 'E'
-    for (const i of [3, 4, 13, 14]) if (rows[6][i] === 'L' || rows[6][i] === 'W') rows[6][i] = 'r'
-  }
-  const look = o.look ?? 0
-  if (o.back)
-    // the back of the head: plain fur (a penguin is dark all over)
-    return rows.map((r) =>
-      r
-        .map((c) => (c === 'W' || FACE.has(c) ? 'L' : c))
-        .map((c) => (o.skin === 'penguin' && c === 'L' ? 'M' : c))
-        .join(''),
-    )
-  if (!look) return rows.map((r) => r.join(''))
-  return rows.map((r) => {
-    const found: [number, string][] = []
-    r.forEach((c, i) => {
-      if (FACE.has(c)) {
-        found.push([i, c])
-        r[i] = 'L'
+function setEyes(g: Grid, rows: string[]) {
+  EYES.forEach((x0, k) => {
+    for (let j = 0; j < 4; j++)
+      for (let t = 0; t < 3; t++) {
+        const fur = g[FACE_TOP][x0 + t] === 'W' ? 'W' : 'L'
+        g[FACE_TOP + j][x0 + t] = fur
+        // the left eye is drawn as given, the right one mirrored
+        const c = rows[j][k ? 2 - t : t]
+        if (c !== '.') g[FACE_TOP + j][x0 + t] = c
       }
-    })
-    for (const [i, c] of found) {
-      const j = i + look
-      if (r[j] === 'L' || r[j] === 'W') r[j] = c
-    }
-    return r.join('')
   })
 }
 
-export function drawChibi(ctx: CanvasRenderingContext2D, o: DrawOpts) {
-  const pal: Record<string, string> = {
-    K: '#2e234d',
-    E: '#211d35',
-    r: '#fe95c2',
-    S: '#f3f1fd',
-    H: o.hoodie,
-    h: mix(o.hoodie, '#000000', 0.14),
-    ...FUR.hare,
-    ...FUR[o.skin],
-  }
-  pal.A = FUR[o.skin].A ?? pal.L
-  pal.a = FUR[o.skin].a ?? pal.M
-  pal.F = FUR[o.skin].F ?? pal.L
-  pal.f = FUR[o.skin].f ?? pal.M
+function sprite(o: DrawOpts): Grid {
+  const g = grid(o.skin)
+  const isFace = (j: number, i: number) =>
+    j >= FACE_TOP && j <= FACE_BOTTOM && ['E', 'W', 'N', 'r'].includes(g[j][i])
+  if (o.dizzy) setEyes(g, ['E.E', '.E.', 'E.E', '...'])
+  else if (o.eyesClosed) setEyes(g, ['...', '...', 'EEE', '...'])
 
-  let body = BODY
-  if (o.back) body = body.map((r) => r.replace(/S/g, 'H'))
-  // arms up: the paws at the sides become sleeves going up
-  if (o.armsTo !== undefined) body = body.map((r) => r.replace(/[Aa]/g, 'H'))
-  const legs = o.squash ? CROUCH : LEGS[[0, 1, 2, 1][((o.frame % 4) + 4) % 4]]
-  const rows = [...EARS[o.skin], ...face(o), ...body, ...legs]
+  if (o.back) {
+    for (let j = HEAD_TOP; j <= FACE_BOTTOM; j++)
+      for (let i = 0; i < COLS; i++) if (['E', 'W', 'N', 'r'].includes(g[j][i])) g[j][i] = 'L'
+    // no drawstrings at the back
+    for (let j = SHOULDER_ROW; j < LEGS_TOP; j++) g[j] = g[j].map((c) => (c === 'W' ? 'H' : c))
+  } else if (o.look) {
+    const moved: [number, number, string][] = []
+    for (let j = FACE_TOP; j <= FACE_BOTTOM; j++)
+      for (let i = 0; i < COLS; i++)
+        if (isFace(j, i)) {
+          moved.push([j, i + o.look, g[j][i]])
+          g[j][i] = 'L'
+        }
+    for (const [j, i, c] of moved) if (FUR_CELLS.has(g[j][i] ?? '')) g[j][i] = c
+  }
+
+  // walking: one foot lifted
+  const foot = [0, -1, 1, -1][((o.frame % 4) + 4) % 4]
+  if (foot >= 0 && !o.squash) {
+    const [a, b] = foot === 0 ? [0, 13] : [14, COLS - 1]
+    const last = g.length - 1
+    for (let j = LEGS_TOP; j <= last; j++)
+      for (let i = a; i <= b; i++) {
+        const below = j < last ? g[j + 1][i] : '.'
+        // the hoodie's hem stays where it is
+        if (below !== '.' || g[j][i] !== 'K' || j === last) g[j][i] = below
+      }
+  }
+  if (o.squash) g.splice(LEGS_TOP, 1)
+
+  // arms up: no paws at the sides (the raised arms are drawn separately)
+  if (o.armsTo !== undefined)
+    for (let j = 36; j <= 38; j++) {
+      for (const i of [0, 1, 2, 25, 26, 27]) g[j][i] = '.'
+      g[j][3] = 'K'
+      g[j][24] = 'K'
+    }
+  return g
+}
+
+export function drawChibi(ctx: CanvasRenderingContext2D, o: DrawOpts) {
+  const fur = { ...FUR.hare, ...FUR[o.skin] }
+  const pal: Record<string, string> = {
+    K: '#2e2160',
+    E: '#201432',
+    W: '#f4f2fa',
+    r: '#f6a8c6',
+    H: o.hoodie,
+    h: mix(o.hoodie, '#1a1030', 0.3),
+    ...fur,
+  }
+  pal.F = fur.F ?? fur.L
+  pal.f = fur.f ?? fur.M
+  const rows = sprite(o)
   // a crouch is shorter: keep the feet on the ground
   const yOff = (ROWS - rows.length) * o.px
 
@@ -267,13 +268,13 @@ export function drawChibi(ctx: CanvasRenderingContext2D, o: DrawOpts) {
   // arms up (hanging on / climbing over a ledge): drawn behind the body
   if (o.armsTo !== undefined) {
     const top = Math.min(SHOULDER_ROW, Math.round(o.armsTo / o.px))
-    for (const [col, out, inner] of [
-      [1, 0, 2],
-      [16, 17, 15],
+    for (const [a, out, inner] of [
+      [1, 0, 3],
+      [25, 27, 24],
     ]) {
-      cell(col, top - 1, pal.K)
-      for (let j = top; j <= SHOULDER_ROW + 1; j++) {
-        cell(col, j, j < top + 2 ? pal.A : pal.H)
+      for (const i of [a, a + 1]) cell(i, top - 1, pal.K)
+      for (let j = top; j <= SHOULDER_ROW + 2; j++) {
+        for (const i of [a, a + 1]) cell(i, j, j < top + 2 ? pal.F : pal.H)
         cell(out, j, pal.K)
         if (j < SHOULDER_ROW) cell(inner, j, pal.K)
       }

@@ -18,7 +18,7 @@ import {
   type IconId,
 } from './sprites'
 
-const PX = 3
+const PX = 2
 const SW = COLS * PX
 const SH = ROWS * PX
 const H = SH + 22
