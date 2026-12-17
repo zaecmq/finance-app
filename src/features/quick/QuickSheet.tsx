@@ -117,6 +117,7 @@ export function QuickSheet() {
           tagIds: [],
           note: d.note,
           date: d.date,
+          ...(d.type === 'expense' && d.cashback ? { cashback: d.cashback } : {}),
           source: 'quick_text',
         }) as unknown as Transaction,
     )
@@ -219,6 +220,9 @@ export function QuickSheet() {
             }),
             d.converted
               ? `= ${formatMoney(d.converted.amount, d.converted.currency, { lang })}`
+              : '',
+            d.type === 'expense' && d.cashback
+              ? t('tx.cashbackShort', { amount: formatMoney(d.cashback, d.currency, { lang }) })
               : '',
           ]
             .filter(Boolean)

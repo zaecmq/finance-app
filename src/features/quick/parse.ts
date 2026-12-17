@@ -46,6 +46,49 @@ export interface QuickDraft {
   words: string[]
   /** what was typed in another currency and converted ("3 $") */
   converted?: { amount: number; currency: string }
+  /** "кава 60 кешбек 3": cashback on this expense (minor units of the account currency) */
+  cashback?: number
+}
+
+/** words that may stand before "кешбек" ("і ще кешбек 3", "плюс кешбек 3") */
+const CB_FILLER = new Set([
+  'і',
+  'й',
+  'та',
+  'ще',
+  'плюс',
+  'а',
+  'з',
+  'із',
+  'и',
+  'еще',
+  'ещё',
+  'and',
+  'plus',
+])
+const CB_WORDS = CATEGORY_WORDS.cashback ?? []
+const isCashbackWord = (w: string) => CB_WORDS.some((s) => stemMatch(w, s, 4))
+
+/** a line that is only "(ще) кешбек 3 (грн)" — belongs to the expense before it */
+export function cashbackOnly(line: string): { value: number; cur?: string } | null {
+  const toks = splitTokens(line.trim())
+  let i = 0
+  while (i < toks.length && CB_FILLER.has(clean(toks[i]!))) i++
+  if (i >= toks.length || !isCashbackWord(clean(toks[i]!))) return null
+  i++
+  if (toks[i] && ['на', 'в', 'у'].includes(clean(toks[i]!))) i++
+  const n = toks[i] ? readNumber(toks[i]!) : null
+  if (!n || n.sign || n.value <= 0) return null
+  i++
+  let cur = n.cur
+  if (toks[i] && !cur) {
+    const c = currencyOf(toks[i]!)
+    if (c) {
+      cur = c
+      i++
+    }
+  }
+  return i === toks.length ? { value: n.value, cur } : null
 }
 
 export const normalize = (s: string) =>
@@ -223,11 +266,35 @@ export function parseQuickLine(line: string, ctx: QuickContext): QuickDraft | nu
   if (!text) return null
   const tokens: Token[] = splitTokens(line).map((raw) => ({ raw, word: clean(raw), used: false }))
 
+  // "… кешбек 3": cashback on the expense, when the line also has the main amount
+  let cbValue: number | null = null
+  let cbCur: string | undefined
+  const cbIdx = tokens.findIndex((t) => isCashbackWord(t.word))
+  if (cbIdx >= 0) {
+    let j = cbIdx + 1
+    if (tokens[j] && ['на', 'в', 'у'].includes(tokens[j]!.word)) j++
+    const n = tokens[j] ? readNumber(tokens[j]!.raw) : null
+    const other = tokens.some((t, k) => k !== j && k !== cbIdx && !!readNumber(t.raw))
+    if (n && !n.sign && n.value > 0 && other) {
+      cbValue = n.value
+      cbCur = n.cur
+      for (let k = cbIdx; k <= j; k++) tokens[k]!.used = true
+      const after = tokens[j + 1]
+      const c = !cbCur && after ? currencyOf(after.raw) : null
+      if (c) {
+        cbCur = c
+        after!.used = true
+      }
+      for (let k = cbIdx - 1; k >= 0 && CB_FILLER.has(tokens[k]!.word); k--) tokens[k]!.used = true
+    }
+  }
+
   // amount (first number) + its currency
   let value: number | null = null
   let sign: string | undefined
   let currency: string | undefined
   for (let i = 0; i < tokens.length; i++) {
+    if (tokens[i]!.used) continue
     const n = readNumber(tokens[i]!.raw)
     if (!n) continue
     value = n.value
@@ -355,6 +422,12 @@ export function parseQuickLine(line: string, ctx: QuickContext): QuickDraft | nu
       converted = { amount, currency: typed }
       amount = convert(amount, typed, accCur, ctx.rates) ?? 0
     }
+    let cashback: number | undefined
+    if (tp === 'expense' && cbValue) {
+      const cbTyped = cbCur ?? typed
+      cashback = toMinor(cbValue, cbTyped)
+      if (cbTyped !== accCur) cashback = convert(cashback, cbTyped, accCur, ctx.rates) ?? undefined
+    }
     const leftover = tokens.filter((t) => !t.used).map((t) => t.raw)
     const note = leftover.join(' ').replace(/^\p{Ll}/u, (c) => c.toUpperCase())
     return {
@@ -371,17 +444,34 @@ export function parseQuickLine(line: string, ctx: QuickContext): QuickDraft | nu
         .filter((t) => !t.used && t.word.length >= 2 && !/^\d/.test(t.word))
         .map((t) => t.word),
       converted,
+      ...(cashback ? { cashback } : {}),
     }
   }
 }
 
 /** Several entries: one per line or separated by ";". */
 export function parseQuick(text: string, ctx: QuickContext): (QuickDraft | null)[] {
-  return text
+  const out: (QuickDraft | null)[] = []
+  for (const l of text
     .split(/[\n;]+/)
-    .map((l) => l.trim())
-    .filter(Boolean)
-    .map((l) => parseQuickLine(l, ctx))
+    .map((x) => x.trim())
+    .filter(Boolean)) {
+    // "кава 60; кешбек 3" / spoken "кава 60 і ще кешбек 3" → cashback of that coffee
+    const prev = out[out.length - 1]
+    const cb = prev?.type === 'expense' ? cashbackOnly(l) : null
+    if (prev && cb) {
+      const typed = cb.cur ?? prev.currency
+      let minor = toMinor(cb.value, typed)
+      if (typed !== prev.currency) minor = convert(minor, typed, prev.currency, ctx.rates) ?? 0
+      if (minor > 0) {
+        prev.cashback = (prev.cashback ?? 0) + minor
+        prev.text = `${prev.text}; ${l}`
+        continue
+      }
+    }
+    out.push(parseQuickLine(l, ctx))
+  }
+  return out
 }
 
 /** Remember the user's choice: these words now mean this category. */

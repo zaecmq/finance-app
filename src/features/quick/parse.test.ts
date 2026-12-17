@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_CATEGORIES } from '../../shared/db/seed'
 import { learnWords, noteWords, parseQuick, parseQuickLine, type QuickContext } from './parse'
+import { prepareSpoken } from '../voice/words'
 
 const categories = DEFAULT_CATEGORIES.map((c) => ({
   id: c.key,
@@ -215,5 +216,39 @@ describe('learning', () => {
     expect(noteWords('Барбер')).toEqual(['барбер'])
     expect(noteWords('Кава з Олегом')).toEqual(['кава', 'олегом'])
     expect(noteWords('дуже довга нотатка про щось важливе')).toEqual([])
+  })
+})
+
+describe('cashback in quick / voice input', () => {
+  const cat = (key: string) => ctx.categories.find((c) => c.builtinKey === key)?.id
+
+  it('кава 60 кешбек 3 → one expense with cashback', () => {
+    const d = parseQuickLine('кава 60 кешбек 3', ctx)!
+    expect(d.type).toBe('expense')
+    expect(d.amount).toBe(6000)
+    expect(d.cashback).toBe(300)
+    expect(d.categoryId).toBe(cat('cafe'))
+    expect(d.note).toBe('Кава')
+  })
+
+  it('cashback word before the amount and with "грн"', () => {
+    const d = parseQuickLine('таксі моно 150 і ще кешбек 4,5 грн', ctx)!
+    expect(d.amount).toBe(15000)
+    expect(d.cashback).toBe(450)
+    expect(d.categoryId).toBe(cat('transport'))
+  })
+
+  it('spoken "кава 60 і ще кешбек 3" → cashback joins the coffee', () => {
+    const list = parseQuick(prepareSpoken('кава шістдесят і ще кешбек три'), ctx)
+    expect(list).toHaveLength(1)
+    expect(list[0]!.amount).toBe(6000)
+    expect(list[0]!.cashback).toBe(300)
+  })
+
+  it('"+500 кешбек" alone is still a cashback income', () => {
+    const d = parseQuickLine('+500 кешбек', ctx)!
+    expect(d.type).toBe('income')
+    expect(d.cashback).toBeUndefined()
+    expect(d.categoryId).toBe(cat('cashback'))
   })
 })
