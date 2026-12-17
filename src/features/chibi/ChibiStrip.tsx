@@ -7,7 +7,9 @@ import { useAssistant } from '../assistant/AssistantSheet'
 import { useHare, type Reaction } from '../hare/store'
 import {
   COLS,
+  HEAD_TOP,
   ROWS,
+  SHOULDER_ROW,
   drawChibi,
   drawDust,
   drawIcon,
@@ -16,7 +18,7 @@ import {
   type IconId,
 } from './sprites'
 
-const PX = 4
+const PX = 3
 const SW = COLS * PX
 const SH = ROWS * PX
 const H = SH + 22
@@ -25,8 +27,8 @@ const HOLD_MS = 350
 const M = 18
 const OW = SW + M * 2
 const OH = SH + M * 2
-/** row of the shoulders (ears 4 + head 6) */
-const SHOULDER = 10 * PX
+/** the shoulders, from the sprite's top */
+const SHOULDER = SHOULDER_ROW * PX
 const SPIN_HEAD = Math.PI * 2
 const SPIN_DIZZY = Math.PI * 4
 
@@ -171,7 +173,8 @@ export function ChibiStrip() {
       s.t++
       if (s.headSpinT > 0) s.headSpinT--
       s.spin *= 0.996
-      const head = s.headSpinT > 0 ? LOOK[Math.floor(s.t / 4) % 4] : { look: 0 }
+      const head: { look: number; back?: boolean } =
+        s.headSpinT > 0 ? LOOK[Math.floor(s.t / 4) % 4] : { look: 0 }
       const dizzy = s.dizzyT > 0
       const base: Omit<DrawOpts, 'x' | 'y' | 'frame'> = {
         skin,
@@ -194,7 +197,7 @@ export function ChibiStrip() {
         const standTop = ground - SH
         const clampX = (x: number) => Math.max(rect.left + 4, Math.min(rect.right - SW - 4, x))
         let armsTo: number | undefined
-        let legs = Math.floor(s.t / 5) % 2
+        let legs = Math.floor(s.t / 5) % 4
 
         if (s.mode === 'fall') {
           s.vy += 0.55
@@ -241,7 +244,7 @@ export function ChibiStrip() {
           s.sx = clampX(s.sx) + Math.sin(s.phaseT / 6) * 0.6
           s.sy = ground + 6
           armsTo = ground - s.sy
-          legs = Math.floor(s.t / 4) % 2
+          legs = Math.floor(s.t / 4) % 4
           if (s.phaseT > 34) {
             s.mode = 'climb'
             s.phaseT = 0
@@ -253,7 +256,7 @@ export function ChibiStrip() {
           const ease = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2
           s.sy = ground + 6 + (standTop - (ground + 6)) * ease
           if (s.sy + SHOULDER > ground) armsTo = ground - s.sy
-          legs = Math.floor(s.t / 6) % 2
+          legs = Math.floor(s.t / 6) % 4
           if (k >= 1) {
             settle(s.sx)
             s.jumpLeft = 1
@@ -269,7 +272,7 @@ export function ChibiStrip() {
           fl.style.transform = `translate(${Math.round(s.sx - M)}px, ${Math.round(s.sy - M)}px)`
           fctx.clearRect(0, 0, OW, OH)
           drawChibi(fctx, { ...base, frame: legs, x: M, y: M, armsTo })
-          if (dizzy || s.headSpinT > 0) drawStars(fctx, M + SW / 2 - 6, M + 4, s.t, 2)
+          if (dizzy || s.headSpinT > 0) drawStars(fctx, M + SW / 2 - 6, M + HEAD_TOP * PX, s.t, 2)
           if (s.mode === 'held' && !dizzy && s.headSpinT === 0)
             drawIcon(fctx, 'bang', OW - 16, 2, 2)
         }
@@ -307,8 +310,9 @@ export function ChibiStrip() {
           s.jumpT = 0
         }
       }
-      const walkFrame = still ? 0 : Math.floor(s.t / (dizzy ? 12 : 9)) % 2
-      const bob = !still && walkFrame ? -1 : 0
+      const walkFrame = still ? 1 : Math.floor(s.t / (dizzy ? 12 : 9)) % 4
+      // a little up on each step (a foot lifted)
+      const bob = !still && walkFrame % 2 === 0 ? -PX : 0
       const y = H - 2 - SH + bob + jy
       const closed = hide || (resting && night) || !!act.closed
       const blink = !closed && !dizzy && s.t % 240 > 232
@@ -324,9 +328,11 @@ export function ChibiStrip() {
         x: s.x + (dizzy ? Math.round(Math.sin(s.t / 5)) : 0),
         y,
         squash,
+        // looks where it walks (the sprite is mirrored when walking left)
+        look: head.look || head.back ? head.look : still || dizzy ? 0 : 1,
       })
       if (handle.current) handle.current.style.transform = `translateX(${Math.round(s.x)}px)`
-      if (dizzy) drawStars(ctx, s.x + SW / 2 - 6, y + 4, s.t, 2)
+      if (dizzy) drawStars(ctx, s.x + SW / 2 - 6, y + HEAD_TOP * PX, s.t, 2)
       const icon = s.iconT > 0 ? s.icon : resting && night && !hide ? 'z' : null
       if (s.iconT > 0) s.iconT--
       if (icon && !dizzy) {

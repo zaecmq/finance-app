@@ -12,20 +12,20 @@ function SkinPreview({ skin, hoodie }: { skin: SkinId; hoodie: string }) {
     const el = ref.current
     const ctx = el?.getContext('2d')
     if (!el || !ctx) return
-    const px = 3
+    const px = 2
     const dpr = Math.min(3, window.devicePixelRatio || 1)
     el.width = COLS * px * dpr
     el.height = ROWS * px * dpr
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     ctx.imageSmoothingEnabled = false
     ctx.clearRect(0, 0, COLS * px, ROWS * px)
-    drawChibi(ctx, { skin, frame: 0, x: 0, y: 0, px, hoodie })
+    drawChibi(ctx, { skin, frame: 1, x: 0, y: 0, px, hoodie })
   }, [skin, hoodie])
   return (
     <canvas
       ref={ref}
       aria-hidden
-      style={{ width: COLS * 3, height: ROWS * 3, imageRendering: 'pixelated' }}
+      style={{ width: COLS * 2, height: ROWS * 2, imageRendering: 'pixelated' }}
     />
   )
 }
