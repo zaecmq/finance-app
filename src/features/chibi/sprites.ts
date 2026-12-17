@@ -71,34 +71,78 @@ const FACE_BOTTOM = 27
 const LEGS_TOP = 43
 const EYES = [7, 18]
 
+/** small, rounded cat ears (from row 8) */
 const CAT_EARS = [
-  '.....K................K.....',
-  '.....KK..............KK.....',
-  '.....KlK............KLK.....',
+  '.....KKK............KKK.....',
   '.....KlPK..........KPLK.....',
   '.....KLPqK........KqPLK.....',
   '.....KLqPLlllllLLLLPqLK.....',
 ]
+/** tall, narrow fox ears with dark tips (from row 4) */
 const FOX_EARS = [
   '.....K................K.....',
+  '.....KK..............KK.....',
   '.....KBK............KBK.....',
   '.....KBBK..........KBBK.....',
-  '.....KlPLK........KLPLK.....',
+  '.....KBLPK........KPLBK.....',
   '.....KLPqLK......KLqPLK.....',
-  '.....KLqPLlllllLLLLPqLK.....',
+  '.....KLPqPLK....KLPqPLK.....',
+  '.....KLqPLllllllLLLPqLK.....',
+]
+/** tails peeking out from behind on the right (cols 20…27, from row 31) */
+const FOX_TAIL = [
+  '......KK',
+  '.....KWK',
+  '....KWWK',
+  '....KWLK',
+  '...KLLLK',
+  '...KLLLK',
+  '...KLLMK',
+  '..KLLLMK',
+  '..KLLMK.',
+  '.KLLMK..',
+  '.KMMK...',
+  'KMMK....',
+  'KKK.....',
+]
+const CAT_TAIL = [
+  '......KK',
+  '.....KLK',
+  '.....KZK',
+  '.....KLK',
+  '.....KZK',
+  '.....KLK',
+  '.....KZK',
+  '.....KLK',
+  '....KZK.',
+  '...KLK..',
+  '..KZK...',
+  '..KK....',
 ]
 
 const FUR: Record<SkinId, Record<string, string>> = {
   hare: { L: '#b2a6f4', l: '#d4ccf6', M: '#9284f0', P: '#f4a6c4', q: '#e4729c', N: '#e4729c' },
-  cat: { L: '#fbc78a', l: '#fde0b8', M: '#eba45c', P: '#f4a6c4', q: '#e4729c', N: '#e4729c' },
+  // a grey tabby
+  cat: {
+    L: '#b9bdcb',
+    l: '#dadde6',
+    M: '#9198ab',
+    Z: '#6a7086',
+    w: '#4a4560',
+    P: '#f4a6c4',
+    q: '#e4729c',
+    N: '#e4729c',
+  },
   fox: {
-    L: '#fb923c',
-    l: '#fdba74',
-    M: '#e0731f',
+    L: '#fb8a2e',
+    l: '#fdb06a',
+    M: '#de6a17',
     P: '#fde2cc',
     q: '#f6c39e',
     B: '#3b2a24',
     N: '#211d35',
+    F: '#4a3329',
+    f: '#33231c',
   },
   penguin: {
     L: '#3d4a66',
@@ -153,14 +197,50 @@ const FUR_CELLS = new Set(['L', 'l', 'M'])
 /** the skin's ears and face details on the shared body (built once per skin) */
 function skinBase(skin: SkinId): Grid {
   const g = BASE.map((r) => [...r])
-  // feet get their own letters (a penguin has orange feet)
+  // feet get their own letters (a penguin has orange feet, a fox dark ones)
   for (let j = LEGS_TOP; j < g.length; j++)
     g[j] = g[j].map((c) => (c === 'L' || c === 'l' ? 'F' : c === 'M' ? 'f' : c))
-  const ears = skin === 'cat' ? CAT_EARS : skin === 'fox' ? FOX_EARS : null
-  if (ears || skin === 'penguin') {
+  const paint = (rows: string[], top: number, left: number, behind = false) =>
+    rows.forEach((r, k) =>
+      [...r].forEach((c, i) => {
+        if (c !== '.' && (!behind || g[top + k][left + i] === '.')) g[top + k][left + i] = c
+      }),
+    )
+  if (skin !== 'hare') {
     for (let j = 0; j < 12; j++) g[j] = [...'.'.repeat(COLS)]
-    if (ears) ears.forEach((r, k) => (g[6 + k] = [...r]))
+    if (skin === 'cat') paint(CAT_EARS, 8, 0)
+    else if (skin === 'fox') paint(FOX_EARS, 4, 0)
     else g[11] = [...'......KKKKKKKKKKKKKKKK......']
+  }
+  if (skin === 'cat') {
+    // tabby stripes on the forehead and cheeks, whiskers, a thin striped tail
+    for (const [j, i] of [
+      [13, 11],
+      [13, 13],
+      [13, 14],
+      [13, 16],
+      [14, 12],
+      [14, 15],
+      [15, 13],
+      [15, 14],
+      [19, 4],
+      [19, 23],
+      [20, 3],
+      [20, 24],
+    ])
+      g[j][i] = 'Z'
+    for (const j of [23, 25]) for (const i of [0, 1, 2, 3, 24, 25, 26, 27]) g[j][i] = 'w'
+    paint(CAT_TAIL, 31, 20, true)
+  }
+  if (skin === 'fox') {
+    // a white chin and cheeks, dark paws, a bushy tail with a white tip
+    for (let j = 25; j <= 28; j++)
+      for (let i = 3; i <= 24; i++) if (FUR_CELLS.has(g[j][i])) g[j][i] = 'W'
+    for (let j = 36; j <= 38; j++)
+      for (const i of [1, 2, 3, 24, 25, 26])
+        if (g[j][i] === 'L' || g[j][i] === 'l') g[j][i] = 'F'
+        else if (g[j][i] === 'M') g[j][i] = 'f'
+    paint(FOX_TAIL, 31, 20, true)
   }
   if (skin === 'penguin') {
     // a white face round the eyes and the muzzle
