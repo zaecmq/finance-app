@@ -1,5 +1,13 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { CandlestickChart, Landmark, LineChart, Wallet, type LucideIcon } from 'lucide-react'
+import {
+  CandlestickChart,
+  Clock,
+  Landmark,
+  LineChart,
+  Plus,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
@@ -13,8 +21,8 @@ import { Page } from '../../shared/ui/Page'
 import { formatFloat } from '../../shared/ui/Ticker'
 import { FinnhubCard } from '../bingx/FinnhubCard'
 import type { ExchangeHolding } from '../savings/types'
-import { CHAIN_META } from '../wallets/chains'
-import { TON_COLOR } from '../ton/api'
+import { shortAddress } from '../ton/api'
+import { walletMeta } from '../wallets/WalletsPage'
 
 export const hubIcon = (Icon: LucideIcon, color: string) => (
   <span
@@ -44,22 +52,23 @@ const Status = ({ children, ok }: { children: React.ReactNode; ok?: boolean }) =
   </span>
 )
 
-/** Ще → Біржі й ринки: exchanges and wallets (BingX, Tonkeeper, more later), share prices, charts. */
+/** Ще → Біржі й ринки: exchanges (BingX; OKX, Binance, WhiteBIT next) and wallets in two lists, share prices, charts. */
 export function ExchangesPage() {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const navigate = useNavigate()
   const synced = useSyncedHoldings()
   const bingx = synced.find((h) => h.exchange === 'bingx')
-  const wallets = synced.filter((h) => h.exchange === 'ton')
-  const others = synced.filter((h) => h.exchange === 'wallet')
+  const wallets = synced
+    .filter((h) => h.exchange !== 'bingx' && !h.archived)
+    .sort((a, b) => b.value - a.value)
   const usd = (cents: number) => <Money>{formatFloat(cents, 'USD', lang, 0)}</Money>
 
   return (
     <Page title={t('hub.exchanges')} back="/more">
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
         <section className="flex flex-col gap-2">
-          <SectionTitle>{t('hub.exchangesAndWallets')}</SectionTitle>
+          <SectionTitle>{t('hub.exchangesList')}</SectionTitle>
           <GlassCard padded={false} className="p-2">
             <ListRow
               icon={hubIcon(CandlestickChart, '#2DD4BF')}
@@ -74,34 +83,37 @@ export function ExchangesPage() {
               }
               onClick={() => navigate('/bingx')}
             />
+            <div className="flex min-h-14 items-center gap-3 px-2 opacity-60">
+              {hubIcon(Clock, '#94A3B8')}
+              <span className="text-sm text-muted">{t('hub.soon')}</span>
+            </div>
+          </GlassCard>
+        </section>
+
+        <section className="flex flex-col gap-2">
+          <SectionTitle>{t('hub.walletsList')}</SectionTitle>
+          <GlassCard padded={false} className="p-2">
+            {wallets.map((w) => (
+              <ListRow
+                key={w.id}
+                icon={hubIcon(Wallet, walletMeta(w).color)}
+                title={w.name}
+                subtitle={
+                  w.name === walletMeta(w).label
+                    ? shortAddress(w.address ?? '')
+                    : `${walletMeta(w).label} · ${shortAddress(w.address ?? '')}`
+                }
+                right={<Status ok={!w.error}>{usd(w.value)}</Status>}
+                onClick={() => navigate('/wallets')}
+              />
+            ))}
             <ListRow
-              icon={hubIcon(Wallet, TON_COLOR)}
-              title="Tonkeeper"
-              subtitle={t('more.tonHint')}
-              right={
-                wallets.length ? (
-                  <Status ok>{usd(wallets.reduce((s, w) => s + w.value, 0))}</Status>
-                ) : (
-                  <Status>{t('hub.notConnected')}</Status>
-                )
-              }
-              onClick={() => navigate('/ton')}
-            />
-            <ListRow
-              icon={hubIcon(Wallet, CHAIN_META.evm.color)}
-              title={t('wallets.title')}
-              subtitle={t('wallets.hint')}
-              right={
-                others.length ? (
-                  <Status ok>{usd(others.reduce((s, w) => s + w.value, 0))}</Status>
-                ) : (
-                  <Status>{t('hub.notConnected')}</Status>
-                )
-              }
+              icon={hubIcon(Plus, '#A78BFA')}
+              title={t('hub.addWallet')}
+              subtitle={t('hub.addWalletHint')}
               onClick={() => navigate('/wallets')}
             />
           </GlassCard>
-          <p className="px-1 text-xs text-muted">{t('hub.moreExchanges')}</p>
         </section>
 
         <FinnhubCard />

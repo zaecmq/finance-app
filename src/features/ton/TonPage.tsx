@@ -64,7 +64,7 @@ export function TonPage() {
   }
 
   return (
-    <Page title={t('ton.title')} back="/exchanges">
+    <Page title={t('ton.title')} back="/wallets">
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
         <GlassCard className="flex items-center gap-3">
           <IconBadge icon={Wallet} color={TON_COLOR} size={48} />

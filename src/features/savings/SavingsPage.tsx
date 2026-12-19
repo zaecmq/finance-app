@@ -29,8 +29,10 @@ import { Money, maskText } from '../../shared/ui/Money'
 
 const ORDER: HoldingKind[] = ['deposit', 'bond', 'earn', 'crypto']
 /** sections on the page: shares get their own, separate from coins */
-const GROUPS = ['deposit', 'bond', 'earn', 'exchange', 'crypto', 'stock'] as const
-const groupOf = (h: Holding) => (isStock(h) ? 'stock' : h.kind)
+const GROUPS = ['deposit', 'bond', 'earn', 'exchange', 'wallet', 'crypto', 'stock'] as const
+/** exchanges and wallets are separate lists */
+const groupOf = (h: Holding) =>
+  isStock(h) ? 'stock' : h.kind === 'exchange' && h.exchange !== 'bingx' ? 'wallet' : h.kind
 
 export function SavingsPage() {
   const { t, i18n } = useTranslation()

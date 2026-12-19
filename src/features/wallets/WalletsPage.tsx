@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { useSetting } from '../../shared/db/settings'
 import { dfLocale } from '../../shared/lib/dates'
-import { IconBadge, PrimaryButton, TextField } from '../../shared/ui/Field'
+import { IconBadge, ListRow, PrimaryButton, TextField } from '../../shared/ui/Field'
 import { GlassCard, SectionTitle } from '../../shared/ui/GlassCard'
 import { Money } from '../../shared/ui/Money'
 import { Page } from '../../shared/ui/Page'
@@ -15,7 +15,9 @@ import { formatFloat } from '../../shared/ui/Ticker'
 import { toast } from '../../shared/ui/Toast'
 import type { ExchangeHolding } from '../savings/types'
 import { saveSecret } from '../security/secrets'
-import { isTonAddress, shortAddress } from '../ton/api'
+import { isTonAddress, shortAddress, TON_COLOR, TonError } from '../ton/api'
+import { addTonWallet, syncTon, tonHoldings, useTonSync } from '../ton/sync'
+import { tonErrorText } from '../ton/TonPage'
 import { CHAIN_META, detectChain, EVM_NETS, type ChainKind } from './chains'
 import { WalletError } from './net'
 import { addAddressWallet, addressWallets, syncAddressWallet, useWalletSync } from './sync'
@@ -27,8 +29,16 @@ export function walletErrorText(t: TFunction, e: unknown): string {
   return t(`wallets.err_${e instanceof WalletError ? e.kind : 'other'}` as 'wallets.err_other')
 }
 
-/** the icon colour and label of a wallet */
-export const walletMeta = (h: ExchangeHolding) => CHAIN_META[(h.chain ?? 'evm') as ChainKind]
+/** the icon colour and label of a wallet (TON ones included) */
+export const walletMeta = (h: ExchangeHolding) =>
+  h.exchange === 'ton'
+    ? { label: 'Tonkeeper', color: TON_COLOR, hint: 'TON, USDT, NOT…' }
+    : CHAIN_META[(h.chain ?? 'evm') as ChainKind]
+
+/** every wallet read by its address: TON (Tonkeeper) and the others */
+export async function allWallets(): Promise<ExchangeHolding[]> {
+  return [...(await tonHoldings()), ...(await addressWallets())].sort((a, b) => a.order - b.order)
+}
 
 /** "partial: Base, Polygon" → a readable line */
 export function walletErrorLine(t: TFunction, error: string): string {
@@ -38,15 +48,17 @@ export function walletErrorLine(t: TFunction, error: string): string {
 }
 
 /**
- * Ще → Біржі й ринки → Гаманці: wallets by their public address — MetaMask and other
- * Ethereum-type wallets (6 networks at once), Tron, Bitcoin, Solana.
+ * Ще → Біржі й ринки → Гаманці: wallets by their public address — Tonkeeper (TON),
+ * MetaMask and other Ethereum-type wallets (6 networks at once), Tron, Bitcoin, Solana.
  */
 export function WalletsPage() {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const navigate = useNavigate()
-  const wallets = useLiveQuery(() => addressWallets(), []) ?? []
-  const running = useWalletSync((s) => s.running)
+  const wallets = useLiveQuery(() => allWallets(), []) ?? []
+  const addrRunning = useWalletSync((s) => s.running)
+  const tonRunning = useTonSync((s) => s.running)
+  const running = { ...addrRunning, ...tonRunning }
   const hasTronKey = !!useSetting('secrets')['trongrid.key']
   const [address, setAddress] = useState('')
   const [name, setName] = useState('')
@@ -56,19 +68,29 @@ export function WalletsPage() {
   const chain = detectChain(address)
   const ton = !chain && isTonAddress(address)
   const add = async () => {
-    if (!chain) return
+    if (!chain && !ton) return
     setBusy(true)
     try {
-      await addAddressWallet(address, name)
+      if (ton) {
+        if (wallets.some((w) => w.address === address.trim()))
+          throw new WalletError('already added', 'other')
+        await addTonWallet(address, name)
+      } else await addAddressWallet(address, name)
       setAddress('')
       setName('')
       toast(t('wallets.added'))
     } catch (e) {
-      toast(walletErrorText(t, e), 'error')
+      toast(e instanceof TonError ? tonErrorText(t, e) : walletErrorText(t, e), 'error')
     } finally {
       setBusy(false)
     }
   }
+  const refresh = (w: ExchangeHolding) =>
+    (w.exchange === 'ton' ? syncTon(w) : syncAddressWallet(w))
+      .then(() => toast(t('ton.synced')))
+      .catch((e) =>
+        toast(e instanceof TonError ? tonErrorText(t, e) : walletErrorText(t, e), 'error'),
+      )
 
   const paste = async () => {
     try {
@@ -84,14 +106,18 @@ export function WalletsPage() {
         <GlassCard className="flex flex-col gap-3">
           <p className="text-sm leading-relaxed text-muted">{t('wallets.intro')}</p>
           <div className="grid grid-cols-2 gap-2">
-            {(Object.keys(CHAIN_META) as ChainKind[]).map((k) => (
-              <div key={k} className="flex items-center gap-2 rounded-2xl bg-surface-2/50 p-2">
-                <IconBadge icon={Wallet} color={CHAIN_META[k].color} size={32} />
+            {[
+              { label: 'Tonkeeper', color: TON_COLOR, hint: 'TON, USDT, NOT…' },
+              ...(Object.keys(CHAIN_META) as ChainKind[]).map((k) => CHAIN_META[k]),
+            ].map((m) => (
+              <div
+                key={m.label}
+                className="flex items-center gap-2 rounded-2xl bg-surface-2/50 p-2"
+              >
+                <IconBadge icon={Wallet} color={m.color} size={32} />
                 <span className="min-w-0">
-                  <span className="block truncate text-sm font-medium">{CHAIN_META[k].label}</span>
-                  <span className="block truncate text-[11px] text-muted">
-                    {CHAIN_META[k].hint}
-                  </span>
+                  <span className="block truncate text-sm font-medium">{m.label}</span>
+                  <span className="block truncate text-[11px] text-muted">{m.hint}</span>
                 </span>
               </div>
             ))}
@@ -127,11 +153,7 @@ export function WalletsPage() {
                   type="button"
                   aria-label={t('ton.refresh')}
                   disabled={running[w.id]}
-                  onClick={() =>
-                    void syncAddressWallet(w)
-                      .then(() => toast(t('ton.synced')))
-                      .catch((e) => toast(walletErrorText(t, e), 'error'))
-                  }
+                  onClick={() => void refresh(w)}
                   className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-2/70 ring-1 ring-line disabled:opacity-50"
                 >
                   <RefreshCw size={16} className={running[w.id] ? 'animate-spin' : ''} />
@@ -182,15 +204,9 @@ export function WalletsPage() {
                   </span>
                 </p>
               ) : ton ? (
-                <p className="px-1 text-sm text-muted">
-                  {t('wallets.isTon')}{' '}
-                  <button
-                    type="button"
-                    className="font-medium text-lavender underline"
-                    onClick={() => navigate('/ton')}
-                  >
-                    Tonkeeper
-                  </button>
+                <p className="flex items-center gap-2 px-1 text-sm text-income">
+                  <CheckCircle2 size={16} className="shrink-0" aria-hidden />
+                  {t('wallets.detected', { name: 'Tonkeeper (TON)' })}
                 </p>
               ) : (
                 <p className="px-1 text-sm text-expense">{t('wallets.badAddress')}</p>
@@ -199,15 +215,26 @@ export function WalletsPage() {
               label={t('ton.name')}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder={chain ? CHAIN_META[chain].label.split(' / ')[0] : 'MetaMask'}
+              placeholder={ton ? 'Tonkeeper' : chain ? CHAIN_META[chain].label : 'MetaMask'}
             />
-            <PrimaryButton disabled={!chain || busy} onClick={() => void add()}>
+            <PrimaryButton disabled={(!chain && !ton) || busy} onClick={() => void add()}>
               {busy ? <RefreshCw size={18} className="animate-spin" /> : <Plus size={18} />}
               {busy ? t('ton.reading') : t('ton.addButton')}
             </PrimaryButton>
             <p className="px-1 text-xs text-muted">{t('wallets.safe')}</p>
           </GlassCard>
         </section>
+
+        {(wallets.some((w) => w.exchange === 'ton') || ton) && (
+          <GlassCard padded={false} className="p-2">
+            <ListRow
+              icon={<IconBadge icon={KeyRound} color={TON_COLOR} size={40} />}
+              title={t('hub.tonKey')}
+              subtitle={t('hub.tonKeyHint')}
+              onClick={() => navigate('/ton')}
+            />
+          </GlassCard>
+        )}
 
         {(hasTronKey || wallets.some((w) => w.chain === 'tron') || chain === 'tron') && (
           <section className="flex flex-col gap-3">
