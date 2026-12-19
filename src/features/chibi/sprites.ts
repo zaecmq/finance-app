@@ -89,36 +89,106 @@ const FOX_EARS = [
   '.....KLPqPLK....KLPqPLK.....',
   '.....KLqPLllllllLLLPqLK.....',
 ]
-/** tails peeking out from behind on the right (cols 20…27, from row 31) */
-const FOX_TAIL = [
-  '......KK',
-  '.....KWK',
-  '....KWWK',
-  '....KWLK',
-  '...KLLLK',
-  '...KLLLK',
-  '...KLLMK',
-  '..KLLLMK',
-  '..KLLMK.',
-  '.KLLMK..',
-  '.KMMK...',
-  'KMMK....',
-  'KKK.....',
-]
+/**
+ * Tails, drawn outside the 28-column body. `side` is seen from the front: it sticks out
+ * behind the character (to the left when facing right; the sprite is flipped when walking
+ * left, so it always trails). `back` is seen from behind, over the hoodie. x / y are the
+ * body's cells (x can go below 0).
+ */
+interface TailMap {
+  x: number
+  y: number
+  map: string[]
+}
 const CAT_TAIL = [
-  '......KK',
-  '.....KLK',
-  '.....KZK',
-  '.....KLK',
-  '.....KZK',
-  '.....KLK',
-  '.....KZK',
-  '.....KLK',
-  '....KZK.',
-  '...KLK..',
-  '..KZK...',
-  '..KK....',
+  '...KKKK..........',
+  '..KLLZLK.........',
+  '.KLZKKLLK........',
+  '.KLK..KZLK.......',
+  '.KK...KLLK.......',
+  '......KLLLK......',
+  '......KZZZK......',
+  '.......KLLLK.....',
+  '.......KLLLK.....',
+  '........KZZZK....',
+  '........KLLLK....',
+  '.........KLLLK...',
+  '.........KZZZK...',
+  '..........KLLLK..',
+  '..........KLLLK..',
+  '...........KZZZK.',
+  '...........KLLLK.',
+  '............KKK..',
 ]
+const TAILS: Partial<Record<SkinId, { side: TailMap; back: TailMap }>> = {
+  hare: {
+    // a fluffy white pompom
+    side: { x: -4, y: 36, map: ['.KKKK.', 'KWWWlK', 'KWWllK', 'KWlllK', '.KKKK.'] },
+    back: {
+      x: 10,
+      y: 36,
+      map: ['..KKKK..', '.KWWWlK.', 'KWWWWllK', 'KWWWlllK', '.KWlllK.', '..KKKK..'],
+    },
+  },
+  cat: {
+    // striped, rising from the hip and curling over at the tip
+    side: { x: -9, y: 25, map: CAT_TAIL },
+    back: { x: 10, y: 25, map: CAT_TAIL.map((r) => [...r].reverse().join('')) },
+  },
+  fox: {
+    // big and bushy with a white tip
+    side: {
+      x: -6,
+      y: 29,
+      map: [
+        '.KK.........',
+        'KWWK........',
+        'KWWWK.......',
+        'KWWWLK......',
+        '.KLLLLK.....',
+        '.KLLLLLK....',
+        '.KMLLLLLK...',
+        '.KMLLLLLLK..',
+        '..KMLLLLLLK.',
+        '..KMMLLLLLLK',
+        '...KMMLLLLLK',
+        '....KMMMLLLK',
+        '.....KKMMMK.',
+        '.......KKK..',
+      ],
+    },
+    back: {
+      x: 9,
+      y: 34,
+      map: [
+        '...KKKK...',
+        '..KLLLLK..',
+        '.KLLLLLLK.',
+        '.KLLLLLMK.',
+        'KLLLLLLMMK',
+        'KLLLLLLMMK',
+        'KLLLLLMMMK',
+        '.KLLLMMMK.',
+        '.KWWWWWWK.',
+        '..KWWWWK..',
+        '...KWWK...',
+        '....KK....',
+      ],
+    },
+  },
+  penguin: {
+    // a short dark wedge
+    side: { x: -2, y: 39, map: ['...KK', '..KLK', '.KLLK', 'KLLLK', 'KKKKK'] },
+    back: { x: 11, y: 40, map: ['KKKKKK', 'KLLLLK', '.KLLK.', '..KK..'] },
+  },
+}
+
+/** the hood lying on the back, seen from behind */
+const HOOD: TailMap = {
+  x: 8,
+  y: 31,
+  map: ['KjjjjjjjjjjK', 'KhhHHHHHHhhK', '.KhhHHHHhhK.', '..KhhhhhhK..', '...KKKKKK...'],
+}
 
 const FUR: Record<SkinId, Record<string, string>> = {
   hare: { L: '#b2a6f4', l: '#d4ccf6', M: '#9284f0', P: '#f4a6c4', q: '#e4729c', N: '#e4729c' },
@@ -246,7 +316,6 @@ function skinBase(skin: SkinId): Grid {
     ])
       g[j][i] = 'Z'
     for (const j of [23, 25]) for (const i of [0, 1, 2, 3, 24, 25, 26, 27]) g[j][i] = 'w'
-    paint(CAT_TAIL, 31, 20, true)
   }
   if (skin === 'fox') {
     // a white chin and cheeks, dark paws, a bushy tail with a white tip
@@ -256,7 +325,6 @@ function skinBase(skin: SkinId): Grid {
       for (const i of [1, 2, 3, 24, 25, 26])
         if (g[j][i] === 'L' || g[j][i] === 'l') g[j][i] = 'F'
         else if (g[j][i] === 'M') g[j][i] = 'f'
-    paint(FOX_TAIL, 31, 20, true)
   }
   if (skin === 'penguin') {
     // a white heart-shaped face (two lobes round the eyes), an orange beak instead of
@@ -345,7 +413,14 @@ function sprite(o: DrawOpts): Grid {
 
   if (o.back) {
     for (let j = HEAD_TOP; j <= FACE_BOTTOM + 1; j++)
-      for (let i = 0; i < COLS; i++) if (['E', 'W', 'N', 'n', 'r'].includes(g[j][i])) g[j][i] = 'L'
+      for (let i = 0; i < COLS; i++)
+        if (['E', 'W', 'N', 'n', 'r', 'Y'].includes(g[j][i])) g[j][i] = 'L'
+        // whiskers belong to the face: the plain outline is back
+        else if (g[j][i] === 'w')
+          g[j][i] = BASE[j][i] === 'K' ? 'K' : BASE[j][i] === '.' ? '.' : 'L'
+    // the backs of the ears: fur, not the pink inside
+    for (let j = 0; j < HEAD_TOP; j++)
+      g[j] = g[j].map((c) => (c === 'P' ? 'l' : c === 'q' ? 'L' : c))
     // no drawstrings at the back
     for (let j = SHOULDER_ROW; j < LEGS_TOP; j++) g[j] = g[j].map((c) => (c === 'W' ? 'H' : c))
   } else if (o.look) {
@@ -393,6 +468,7 @@ export function chibiPalette(skin: SkinId, hoodie: string): Record<string, strin
     r: '#f6a8c6',
     H: hoodie,
     h: mix(hoodie, '#1a1030', 0.3),
+    j: mix(hoodie, '#ffffff', 0.25),
     ...fur,
   }
   pal.F = fur.F ?? fur.L
@@ -429,6 +505,18 @@ export function drawChibi(ctx: CanvasRenderingContext2D, o: DrawOpts) {
       }
     }
   }
+  // extra pieces outside the body grid; a crouch moves the lower body up a row
+  const extra = (t: TailMap, mirror: boolean) =>
+    t.map.forEach((row, k) =>
+      [...row].forEach((c, n) => {
+        if (c === '.') return
+        const j = t.y + k - (o.squash && t.y + k >= LEGS_TOP ? 1 : 0)
+        cell(mirror ? COLS - 1 - (t.x + n) : t.x + n, j, pal[c] ?? '#ff00ff')
+      }),
+    )
+  const tail = TAILS[o.skin]
+  // seen from the front the tail is behind the body
+  if (tail && !o.back) extra(tail.side, false)
   for (let j = 0; j < rows.length; j++) {
     const r = rows[j]
     for (let i = 0; i < COLS; i++) {
@@ -437,7 +525,15 @@ export function drawChibi(ctx: CanvasRenderingContext2D, o: DrawOpts) {
       cell(i, j, pal[c] ?? '#ff00ff')
     }
   }
+  // seen from behind: the hood and the tail are on top
+  if (o.back) {
+    extra(HOOD, false)
+    if (tail) extra(tail.back, false)
+  }
 }
+
+/** how far a tail sticks out to the side of the body (cells), for canvases around it */
+export const TAIL_MARGIN = 9
 
 /** little stars going round the head when dizzy */
 export function drawStars(

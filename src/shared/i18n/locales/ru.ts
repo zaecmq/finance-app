@@ -1196,7 +1196,7 @@ const ru: Messages = {
     retry: 'Повторить',
     hello:
       'Привет! Я {{name}} {{buddyEmoji}} Спрашивай, как что-то сделать в приложении, или о своих деньгах.',
-    placeholder: 'Спроси {{name}}…',
+    placeholder: 'Твой вопрос…',
     send: 'Отправить',
     thinking: '{{name}} думает…',
     noKey:

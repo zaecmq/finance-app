@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { usePrefs } from '../../shared/prefs/store'
 import type { SkinId } from '../chibi/sprites'
-import { GRID, renderHare } from './pixelHare'
+import { gridOf, renderHare } from './pixelHare'
 import type { Reaction } from './store'
 
 const BOUNCE: Partial<Record<Reaction, number>> = {
@@ -48,6 +48,9 @@ export function PixelHare({
     const px = Math.round(size * dpr)
     el.width = px
     el.height = px
+    // small sizes (list icons): just the head and shoulders
+    const icon = size < 64
+    const GRID = gridOf(icon)
     const cell = px / GRID
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     let step = 0
@@ -71,6 +74,7 @@ export function PixelHare({
         blink: now < blinkUntil,
         twitch: now < twitchUntil,
         hoodie,
+        icon,
       })
       // a few hops right after a happy reaction, a slow breath otherwise
       const since = now - started

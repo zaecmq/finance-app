@@ -200,7 +200,7 @@ export function AssistantSheet() {
     <Sheet open={open} onClose={hide} title={name} footer={footer}>
       <div className="flex flex-col gap-3">
         <div className="flex justify-center pt-1">
-          <PixelHare reaction={hare.reaction} tick={hare.tick} size={96} />
+          <PixelHare reaction={hare.reaction} tick={hare.tick} size={120} />
         </div>
         <div ref={list} className="flex flex-col gap-2.5">
           <Bubble role="model" text={t('assistant.hello', { name })} />

@@ -1191,7 +1191,7 @@ const uk = {
     retry: 'Повторити',
     hello:
       'Привіт! Я {{name}} {{buddyEmoji}} Питай, як щось зробити в додатку, або про свої гроші.',
-    placeholder: 'Спитай {{name}}…',
+    placeholder: 'Твоє питання…',
     send: 'Надіслати',
     thinking: '{{name}} думає…',
     noKey:

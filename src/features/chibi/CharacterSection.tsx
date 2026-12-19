@@ -4,7 +4,7 @@ import { usePrefs } from '../../shared/prefs/store'
 import { GlassCard } from '../../shared/ui/GlassCard'
 import { Label, TextField } from '../../shared/ui/Field'
 import { Switch } from '../../shared/ui/Switch'
-import { COLS, ROWS, SKINS, drawChibi, type SkinId } from './sprites'
+import { COLS, ROWS, SKINS, TAIL_MARGIN, drawChibi, type SkinId } from './sprites'
 
 function SkinPreview({ skin, hoodie }: { skin: SkinId; hoodie: string }) {
   const ref = useRef<HTMLCanvasElement>(null)
@@ -14,18 +14,20 @@ function SkinPreview({ skin, hoodie }: { skin: SkinId; hoodie: string }) {
     if (!el || !ctx) return
     const px = 2
     const dpr = Math.min(3, window.devicePixelRatio || 1)
-    el.width = COLS * px * dpr
+    // room on the left for the tail
+    const w = COLS + TAIL_MARGIN
+    el.width = w * px * dpr
     el.height = ROWS * px * dpr
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     ctx.imageSmoothingEnabled = false
-    ctx.clearRect(0, 0, COLS * px, ROWS * px)
-    drawChibi(ctx, { skin, frame: 1, x: 0, y: 0, px, hoodie })
+    ctx.clearRect(0, 0, w * px, ROWS * px)
+    drawChibi(ctx, { skin, frame: 1, x: TAIL_MARGIN * px, y: 0, px, hoodie })
   }, [skin, hoodie])
   return (
     <canvas
       ref={ref}
       aria-hidden
-      style={{ width: COLS * 2, height: ROWS * 2, imageRendering: 'pixelated' }}
+      style={{ width: (COLS + TAIL_MARGIN) * 2, height: ROWS * 2, imageRendering: 'pixelated' }}
     />
   )
 }
