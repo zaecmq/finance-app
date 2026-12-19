@@ -15,6 +15,13 @@ export type SecretName =
   | 'finnhub.key'
   | 'tonapi.key'
   | 'trongrid.key'
+  | 'okx.key'
+  | 'okx.secret'
+  | 'okx.pass'
+  | 'binance.key'
+  | 'binance.secret'
+  | 'whitebit.key'
+  | 'whitebit.secret'
 
 const ITERATIONS = 150_000
 let sessionPin: string | null = null

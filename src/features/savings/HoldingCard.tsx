@@ -10,6 +10,7 @@ import {
   Wallet,
 } from 'lucide-react'
 import { walletMeta } from '../wallets/WalletsPage'
+import { EXCHANGES, isExchangeId } from '../exchanges/meta'
 import { TON_COLOR } from '../ton/api'
 import { useTranslation } from 'react-i18next'
 import { intlLocale } from '../../shared/lib/money'
@@ -19,7 +20,7 @@ import { usePrefs } from '../../shared/prefs/store'
 import { IconBadge } from '../../shared/ui/Field'
 import { formatFloat, Ticker } from '../../shared/ui/Ticker'
 import { useHoldingSheets } from './store'
-import { isStock, type HoldingKind } from './types'
+import { isStock, isWalletHolding, type HoldingKind } from './types'
 import { Money } from '../../shared/ui/Money'
 
 export const KIND_META: Record<HoldingKind, { icon: LucideIcon; color: string }> = {
@@ -157,15 +158,19 @@ function ExchangeRow({ item }: { item: HoldingWithState }) {
       ) : h.exchange === 'wallet' ? (
         <IconBadge icon={Wallet} color={walletMeta(h).color} size={44} />
       ) : (
-        <IconBadge icon={KIND_META.exchange.icon} color={KIND_META.exchange.color} size={44} />
+        <IconBadge
+          icon={KIND_META.exchange.icon}
+          color={isExchangeId(h.exchange) ? EXCHANGES[h.exchange].color : KIND_META.exchange.color}
+          size={44}
+        />
       )}
       <span className="min-w-0 flex-1">
         <span className="block truncate font-semibold">{h.name}</span>
         <span className={`block truncate text-sm ${h.error ? 'text-expense' : 'text-muted'}`}>
           {h.error && !h.error.startsWith('partial: ')
-            ? h.exchange === 'bingx'
-              ? t('bingx.syncFailedShort')
-              : t('ton.syncFailedShort')
+            ? isWalletHolding(h)
+              ? t('ton.syncFailedShort')
+              : t('bingx.syncFailedShort')
             : pos
               ? t('bingx.positions', { count: pos })
               : t('bingx.coins', { count: h.assets.length })}

@@ -21,6 +21,9 @@ import { bingxErrorText } from './BingxPage'
 import { syncBingx, useBingxSync } from './sync'
 import { shortAddress, TON_COLOR } from '../ton/api'
 import { syncAddressWallet, useWalletSync } from '../wallets/sync'
+import { EXCHANGES, isExchangeId } from '../exchanges/meta'
+import { exchangeErrorText } from '../exchanges/ExchangePage'
+import { syncExchange, useExchangeSync } from '../exchanges/sync'
 import { walletErrorLine, walletErrorText, walletMeta } from '../wallets/WalletsPage'
 import { syncTon, useTonSync } from '../ton/sync'
 import { tonErrorText } from '../ton/TonPage'
@@ -37,6 +40,9 @@ const PART_KEYS: Record<string, string> = {
   eran: 'earn',
   earn: 'earn',
   c2c: 'c2c',
+  trade: 'trade',
+  main: 'main',
+  collateral: 'collateral',
 }
 
 function Block({ title, children }: { title: string; children: ReactNode }) {
@@ -79,6 +85,7 @@ export function ExchangeDetails({
   const bingxRunning = useBingxSync((s) => s.running)
   const tonRunning = useTonSync((s) => s.running)
   const walletRunning = useWalletSync((s) => s.running)
+  const exRunning = useExchangeSync((s) => s.running)
   const [confirm, setConfirm] = useState(false)
   const [invested, setInvested] = useState<string | null>(null)
   const { holding: h, state: s } = item
@@ -87,7 +94,15 @@ export function ExchangeDetails({
   /** a wallet read by its address (MetaMask, Tron, Bitcoin, Solana) */
   const addr = h.exchange === 'wallet'
   const wallet = ton || addr
-  const running = ton ? !!tonRunning[h.id] : addr ? !!walletRunning[h.id] : bingxRunning
+  /** OKX, Binance, WhiteBIT */
+  const ex = isExchangeId(h.exchange) ? h.exchange : null
+  const running = ton
+    ? !!tonRunning[h.id]
+    : addr
+      ? !!walletRunning[h.id]
+      : ex
+        ? !!exRunning[ex]
+        : bingxRunning
 
   const usd = (cents: number, signed = false) => (
     <Money>{formatFloat(cents, 'USD', lang, 2, signed)}</Money>
@@ -104,10 +119,18 @@ export function ExchangeDetails({
     try {
       if (ton) await syncTon(h)
       else if (addr) await syncAddressWallet(h)
+      else if (ex) await syncExchange(ex)
       else await syncBingx()
       toast(wallet ? t('ton.synced') : t('bingx.synced'))
     } catch (e) {
-      toast(ton ? tonErrorText(t, e) : addr ? walletErrorText(t, e) : bingxErrorText(t, e), 'error')
+      const text = ton
+        ? tonErrorText(t, e)
+        : addr
+          ? walletErrorText(t, e)
+          : ex
+            ? exchangeErrorText(t, e)
+            : bingxErrorText(t, e)
+      toast(text, 'error')
     }
   }
   const pct = (v: number) =>
@@ -138,7 +161,7 @@ export function ExchangeDetails({
             ) : (
               <IconBadge
                 icon={KIND_META.exchange.icon}
-                color={KIND_META.exchange.color}
+                color={ex ? EXCHANGES[ex].color : KIND_META.exchange.color}
                 size={48}
               />
             )}
@@ -285,7 +308,7 @@ export function ExchangeDetails({
                         ? a.price
                           ? ` · $${qty(a.price)}`
                           : ''
-                        : ` · ${t(`bingx.part.${a.where}` as 'bingx.part.spot')}`}
+                        : ` · ${t(`bingx.part.${PART_KEYS[a.where] ?? 'spot'}` as 'bingx.part.spot')}`}
                     </Money>
                   }
                   right={
@@ -308,7 +331,9 @@ export function ExchangeDetails({
           <div className="grid grid-cols-3 gap-2">
             <PrimaryButton
               tone="ghost"
-              onClick={() => go(ton ? '/ton' : addr ? '/wallets' : '/bingx')}
+              onClick={() =>
+                go(ton ? '/ton' : addr ? '/wallets' : ex ? `/exchange/${ex}` : '/bingx')
+              }
             >
               <Settings2 size={16} />
               <span className="text-sm">{t('bingx.settings')}</span>

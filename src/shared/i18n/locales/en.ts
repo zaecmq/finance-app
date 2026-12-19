@@ -1051,6 +1051,9 @@ const en: Messages = {
       'The BingX account disappears from Savings. The keys stay — it comes back on the next update (to remove it for good, press “Disconnect” in BingX settings).',
     part: {
       spot: 'Spot',
+      trade: 'Trading',
+      main: 'Main',
+      collateral: 'Collateral',
       fund: 'Funding',
       stdFutures: 'Standard futures',
       coinMPerp: 'Coin-M futures',
@@ -1542,6 +1545,49 @@ const en: Messages = {
     err_limit: 'The network service asks to wait — try in a minute',
     err_other: 'The network service did not answer — try later',
   },
+  exch: {
+    hint: 'Balance, coins and positions in Savings',
+    intro:
+      'Brings the {{name}} balance into Savings: every account, coins with prices and open positions. A read-only key — it cannot trade or withdraw.',
+    ready: '{{name}} connected',
+    connected: '{{name}} connected — see Savings',
+    connect: 'Connect and fetch the balance',
+    disconnected: '{{name}} keys removed',
+    workerReady: 'The Cloudflare go-between is ready ✓',
+    checkWorker: 'Check the go-between',
+    updateTitle: 'Step 1. Update the go-between code (once)',
+    u1: 'Open dash.cloudflare.com → Workers & Pages → your worker (the one for BingX).',
+    u2: 'Tap “Edit code”, delete everything and paste the new code (“Copy code” button).',
+    u3: 'Tap “Deploy”, then “Check the go-between” here. BingX keeps working.',
+    step2Title: 'Step 2. {{name}} API key (read only)',
+    safety:
+      'Secret keys are kept only on this device (encrypted with the PIN). Requests are signed on the phone; the go-between sees only the API key and the signature and lets through only balance reads.',
+    err_setup: 'Set up the go-between and paste the keys first',
+    err_proxy: 'The go-between does not answer — check the worker address',
+    err_old: 'The go-between runs the old code (BingX only) — update the worker code in step 1',
+    err_key:
+      'The exchange rejected the key — check the keys, the “Read” permission and that IP is not restricted',
+    err_region:
+      'The exchange refuses the location of the Cloudflare go-between. Try later or tell me — we will find another way',
+    okx: {
+      k1: 'OKX → Profile → API → “Create V5 API key”.',
+      k2: 'Any name. Make up a Passphrase and remember it — you enter it below too.',
+      k3: 'Permissions: only “Read”. Do NOT enable “Trade” or “Withdraw”. Leave IP addresses empty.',
+      k4: 'Copy the API key and Secret key here and type your Passphrase.',
+    },
+    binance: {
+      k1: 'Binance → Profile → API Management → Create API → “System generated”.',
+      k2: 'Permissions: keep only “Enable Reading”. Do NOT enable trading, futures or withdrawals.',
+      k3: 'IP access: “Unrestricted” (Cloudflare addresses change). Safe for a read-only key.',
+      k4: 'Copy the API key and Secret key (shown once) here.',
+    },
+    whitebit: {
+      k1: 'WhiteBIT → Settings → API → create a key (two-factor authentication is needed).',
+      k2: 'Access: balance view only. Do NOT enable trading or withdrawals. If you restrict endpoints, allow main / trade / collateral balance.',
+      k3: 'A WhiteBIT key switches off after 14 days without use — then just switch it back on at whitebit.com.',
+      k4: 'Copy the API key and Secret (shown once) here.',
+    },
+  },
   hub: {
     exchangesList: 'Exchanges',
     walletsList: 'Wallets',
@@ -1556,7 +1602,6 @@ const en: Messages = {
     notConnected: 'not connected',
     connected: 'connected: {{n}}',
     off: 'off',
-    moreExchanges: 'More exchanges (OKX, Binance, WhiteBIT) are next.',
     banks: 'Banks',
     banksHint: 'Monobank: operations and balances automatically',
     monoSynced: '{{name}} · updated {{ago}}',

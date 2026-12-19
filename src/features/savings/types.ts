@@ -123,7 +123,7 @@ export interface CryptoLot {
 export interface ExchangeHolding extends HoldingBase {
   kind: 'exchange'
   /** bingx: the exchange · ton: a TON wallet · wallet: another wallet read by its address */
-  exchange: 'bingx' | 'ton' | 'wallet'
+  exchange: 'bingx' | 'okx' | 'binance' | 'whitebit' | 'ton' | 'wallet'
   /** wallets: the public address (read-only) */
   address?: string
   /** 'wallet': which kind of address (Ethereum-type, Tron, Bitcoin, Solana) */
@@ -139,7 +139,9 @@ export interface ExchangeHolding extends HoldingBase {
     asset: string
     qty: number
     usd: number | null
-    where: 'spot' | 'fund' | 'wallet'
+    /** where it lies: an exchange account (spot, funding, trading, earn, WhiteBIT main /
+     *  collateral) or a wallet */
+    where: 'spot' | 'fund' | 'trade' | 'earn' | 'main' | 'collateral' | 'wallet'
     /** wallet: price in USD and its change over 24 hours, % */
     price?: number
     change24h?: number
@@ -160,6 +162,10 @@ export interface ExchangeHolding extends HoldingBase {
   /** last sync problem, if any */
   error?: string | null
 }
+
+/** a wallet read by its address (TON or another network), not an exchange account */
+export const isWalletHolding = (h: ExchangeHolding) =>
+  h.exchange === 'ton' || h.exchange === 'wallet'
 
 export type Holding = DepositHolding | BondHolding | EarnHolding | CryptoHolding | ExchangeHolding
 

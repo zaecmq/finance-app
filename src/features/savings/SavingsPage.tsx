@@ -21,10 +21,11 @@ import { upcomingPayouts } from './calc'
 import { CoinBadge, HoldingCard, KIND_META, relativeDay } from './HoldingCard'
 import { savingsTotals, useHoldingStates, useNow, valueIn } from './hooks'
 import { useHoldingSheets } from './store'
-import { isStock, type Holding, type HoldingKind } from './types'
+import { isStock, isWalletHolding, type Holding, type HoldingKind } from './types'
 import { syncBingxIfStale } from '../bingx/sync'
 import { syncTonIfStale } from '../ton/sync'
 import { syncAddressWalletsIfStale } from '../wallets/sync'
+import { syncExchangesIfStale } from '../exchanges/sync'
 import { Money, maskText } from '../../shared/ui/Money'
 
 const ORDER: HoldingKind[] = ['deposit', 'bond', 'earn', 'crypto']
@@ -32,7 +33,7 @@ const ORDER: HoldingKind[] = ['deposit', 'bond', 'earn', 'crypto']
 const GROUPS = ['deposit', 'bond', 'earn', 'exchange', 'wallet', 'crypto', 'stock'] as const
 /** exchanges and wallets are separate lists */
 const groupOf = (h: Holding) =>
-  isStock(h) ? 'stock' : h.kind === 'exchange' && h.exchange !== 'bingx' ? 'wallet' : h.kind
+  isStock(h) ? 'stock' : h.kind === 'exchange' && isWalletHolding(h) ? 'wallet' : h.kind
 
 export function SavingsPage() {
   const { t, i18n } = useTranslation()
@@ -47,6 +48,7 @@ export function SavingsPage() {
     // TON wallets too
     void syncTonIfStale()
     void syncAddressWalletsIfStale()
+    void syncExchangesIfStale()
   }, [])
   const now = useNow(5000)
   const { items, pricesError } = useHoldingStates(now)

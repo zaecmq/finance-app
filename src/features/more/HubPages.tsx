@@ -1,13 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import {
-  CandlestickChart,
-  Clock,
-  Landmark,
-  LineChart,
-  Plus,
-  Wallet,
-  type LucideIcon,
-} from 'lucide-react'
+import { CandlestickChart, Landmark, LineChart, Plus, Wallet, type LucideIcon } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
@@ -20,7 +12,8 @@ import { Money } from '../../shared/ui/Money'
 import { Page } from '../../shared/ui/Page'
 import { formatFloat } from '../../shared/ui/Ticker'
 import { FinnhubCard } from '../bingx/FinnhubCard'
-import type { ExchangeHolding } from '../savings/types'
+import { isWalletHolding, type ExchangeHolding } from '../savings/types'
+import { EXCHANGE_IDS, EXCHANGES } from '../exchanges/meta'
 import { shortAddress } from '../ton/api'
 import { walletMeta } from '../wallets/WalletsPage'
 
@@ -60,7 +53,7 @@ export function ExchangesPage() {
   const synced = useSyncedHoldings()
   const bingx = synced.find((h) => h.exchange === 'bingx')
   const wallets = synced
-    .filter((h) => h.exchange !== 'bingx' && !h.archived)
+    .filter((h) => isWalletHolding(h) && !h.archived)
     .sort((a, b) => b.value - a.value)
   const usd = (cents: number) => <Money>{formatFloat(cents, 'USD', lang, 0)}</Money>
 
@@ -83,10 +76,25 @@ export function ExchangesPage() {
               }
               onClick={() => navigate('/bingx')}
             />
-            <div className="flex min-h-14 items-center gap-3 px-2 opacity-60">
-              {hubIcon(Clock, '#94A3B8')}
-              <span className="text-sm text-muted">{t('hub.soon')}</span>
-            </div>
+            {EXCHANGE_IDS.map((id) => {
+              const h = synced.find((x) => x.exchange === id)
+              return (
+                <ListRow
+                  key={id}
+                  icon={hubIcon(CandlestickChart, EXCHANGES[id].color)}
+                  title={EXCHANGES[id].name}
+                  subtitle={t('exch.hint')}
+                  right={
+                    h ? (
+                      <Status ok={!h.error}>{usd(h.value)}</Status>
+                    ) : (
+                      <Status>{t('hub.notConnected')}</Status>
+                    )
+                  }
+                  onClick={() => navigate(`/exchange/${id}`)}
+                />
+              )
+            })}
           </GlassCard>
         </section>
 

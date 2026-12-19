@@ -95,7 +95,7 @@ export function BingxPage() {
     if (!url) return false
     try {
       const r = await fetch(`${url}/`, { cache: 'no-store' })
-      const ok = r.ok && (await r.text()).trim() === 'ok'
+      const ok = r.ok && (await r.text()).trim().startsWith('ok')
       setProxyOk(ok)
       return ok
     } catch {
