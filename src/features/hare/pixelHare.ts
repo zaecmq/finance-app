@@ -120,6 +120,21 @@ function setMouth(g: Grid, pattern: string[], top: number) {
     }
 }
 
+/**
+ * A penguin has no mouth, only its beak (rows 23–24 of the sprite): an open beak shows a
+ * dark gap and the lower half drops a row; otherwise it stays closed.
+ */
+function penguinBeak(g: Grid, open: boolean) {
+  if (!open) return
+  for (let i = 12; i <= 15; i++) g[23][i] = 'N'
+  g[24][12] = 'n'
+  g[24][13] = 'E'
+  g[24][14] = 'E'
+  g[24][15] = 'n'
+  g[25][13] = 'n'
+  g[25][14] = 'n'
+}
+
 /** paint a small map at grid position (x, y) of the 40×40 frame */
 function stamp(out: Cell[], pal: Record<string, string>, map: string[], x: number, y: number) {
   map.forEach((row, j) =>
@@ -226,7 +241,8 @@ export function renderHare(f: HareFrame): Cell[] {
   // face (a penguin's is white, its mouth sits under the beak)
   const eyes = f.blink && look.eyes !== 'closed' && look.eyes !== 'heart' ? 'closed' : look.eyes
   setEyes(g, EYES[eyes], penguin ? 'W' : 'L')
-  setMouth(g, MOUTHS[look.mouth], penguin ? MOUTH_TOP + 1 : MOUTH_TOP)
+  if (penguin) penguinBeak(g, look.mouth === 'open' || look.mouth === 'o')
+  else setMouth(g, MOUTHS[look.mouth], MOUTH_TOP)
   if (look.brows) {
     const cells =
       look.brows === 'worried'

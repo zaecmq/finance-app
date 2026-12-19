@@ -90,10 +90,8 @@ const FOX_EARS = [
   '.....KLqPLllllllLLLPqLK.....',
 ]
 /**
- * Tails, drawn outside the 28-column body. `side` is seen from the front: it sticks out
- * behind the character (to the left when facing right; the sprite is flipped when walking
- * left, so it always trails). `back` is seen from behind, over the hoodie. x / y are the
- * body's cells (x can go below 0).
+ * Tails, seen only from behind (over the hoodie): from the front the body hides them.
+ * x / y are the body's cells.
  */
 interface TailMap {
   x: number
@@ -120,10 +118,9 @@ const CAT_TAIL = [
   '...........KLLLK.',
   '............KKK..',
 ]
-const TAILS: Partial<Record<SkinId, { side: TailMap; back: TailMap }>> = {
+const TAILS: Partial<Record<SkinId, { back: TailMap }>> = {
   hare: {
     // a fluffy white pompom
-    side: { x: -4, y: 36, map: ['.KKKK.', 'KWWWlK', 'KWWllK', 'KWlllK', '.KKKK.'] },
     back: {
       x: 10,
       y: 36,
@@ -132,31 +129,10 @@ const TAILS: Partial<Record<SkinId, { side: TailMap; back: TailMap }>> = {
   },
   cat: {
     // striped, rising from the hip and curling over at the tip
-    side: { x: -9, y: 25, map: CAT_TAIL },
     back: { x: 10, y: 25, map: CAT_TAIL.map((r) => [...r].reverse().join('')) },
   },
   fox: {
     // big and bushy with a white tip
-    side: {
-      x: -6,
-      y: 29,
-      map: [
-        '.KK.........',
-        'KWWK........',
-        'KWWWK.......',
-        'KWWWLK......',
-        '.KLLLLK.....',
-        '.KLLLLLK....',
-        '.KMLLLLLK...',
-        '.KMLLLLLLK..',
-        '..KMLLLLLLK.',
-        '..KMMLLLLLLK',
-        '...KMMLLLLLK',
-        '....KMMMLLLK',
-        '.....KKMMMK.',
-        '.......KKK..',
-      ],
-    },
     back: {
       x: 9,
       y: 34,
@@ -178,7 +154,6 @@ const TAILS: Partial<Record<SkinId, { side: TailMap; back: TailMap }>> = {
   },
   penguin: {
     // a short dark wedge
-    side: { x: -2, y: 39, map: ['...KK', '..KLK', '.KLLK', 'KLLLK', 'KKKKK'] },
     back: { x: 11, y: 40, map: ['KKKKKK', 'KLLLLK', '.KLLK.', '..KK..'] },
   },
 }
@@ -505,18 +480,15 @@ export function drawChibi(ctx: CanvasRenderingContext2D, o: DrawOpts) {
       }
     }
   }
-  // extra pieces outside the body grid; a crouch moves the lower body up a row
-  const extra = (t: TailMap, mirror: boolean) =>
+  // extra pieces over the body; a crouch moves the lower body up a row
+  const extra = (t: TailMap) =>
     t.map.forEach((row, k) =>
       [...row].forEach((c, n) => {
         if (c === '.') return
         const j = t.y + k - (o.squash && t.y + k >= LEGS_TOP ? 1 : 0)
-        cell(mirror ? COLS - 1 - (t.x + n) : t.x + n, j, pal[c] ?? '#ff00ff')
+        cell(t.x + n, j, pal[c] ?? '#ff00ff')
       }),
     )
-  const tail = TAILS[o.skin]
-  // seen from the front the tail is behind the body
-  if (tail && !o.back) extra(tail.side, false)
   for (let j = 0; j < rows.length; j++) {
     const r = rows[j]
     for (let i = 0; i < COLS; i++) {
@@ -527,13 +499,11 @@ export function drawChibi(ctx: CanvasRenderingContext2D, o: DrawOpts) {
   }
   // seen from behind: the hood and the tail are on top
   if (o.back) {
-    extra(HOOD, false)
-    if (tail) extra(tail.back, false)
+    extra(HOOD)
+    const tail = TAILS[o.skin]
+    if (tail) extra(tail.back)
   }
 }
-
-/** how far a tail sticks out to the side of the body (cells), for canvases around it */
-export const TAIL_MARGIN = 9
 
 /** little stars going round the head when dizzy */
 export function drawStars(
