@@ -1,6 +1,7 @@
 import { getSetting } from '../../shared/db/settings'
 import type { RatesToUAH } from '../../shared/lib/rates'
 import { AiError, NotJsonError, askJson, listModels, type Turn } from '../ai/gemini'
+import { modelFor } from '../ai/model'
 import { hasSecret, readSecret } from '../security/secrets'
 import { REACTIONS, isReaction, type Reaction } from '../hare/store'
 import { financeSummary } from './context'
@@ -79,8 +80,7 @@ export async function askAssistant(
     if (await hasSecret('ai.gemini')) throw new LockedKeyError('key locked by PIN')
     throw new NoKeyError('no key')
   }
-  const model = await getSetting('ai.model')
-  if (!model) throw new AiError('no model', 'model')
+  const model = await modelFor(key)
   let summary: string | null = null
   if (await getSetting('ai.shareNumbers')) {
     try {

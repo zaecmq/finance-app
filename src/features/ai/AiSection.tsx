@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { PixelHare } from '../hare/PixelHare'
-import { setSetting, useSetting } from '../../shared/db/settings'
+import { getSetting, setSetting, useSetting } from '../../shared/db/settings'
 import { PrimaryButton, TextField } from '../../shared/ui/Field'
 import { GlassCard } from '../../shared/ui/GlassCard'
 import { Switch } from '../../shared/ui/Switch'
@@ -18,7 +18,17 @@ import { toast } from '../../shared/ui/Toast'
 import { hasSecret, readSecret, saveSecret } from '../security/secrets'
 import { rememberError } from '../assistant/ask'
 import { usePrefs } from '../../shared/prefs/store'
-import { AiError, askJson, listModels, pickModel, type ModelInfo } from './gemini'
+import {
+  AiError,
+  askJson,
+  listModels,
+  pickLite,
+  pickModel,
+  readTimings,
+  type ModelInfo,
+} from './gemini'
+import { modelFor } from './model'
+import { Segmented } from '../../shared/ui/Segmented'
 
 /** the i18n key for an AI error */
 export const aiErrorKey = (e: unknown) =>
@@ -30,6 +40,9 @@ export function AiSection() {
   const { assistant, setAssistant } = usePrefs()
   const secrets = useSetting('secrets')
   const model = useSetting('ai.model')
+  const speed = useSetting('ai.speed')
+  const fastModel = useSetting('ai.fastModel')
+  const [timings, setTimings] = useState(readTimings)
   const share = useSetting('ai.shareNumbers')
   const hasKey = !!secrets['ai.gemini']
   const [key, setKey] = useState('')
@@ -44,7 +57,12 @@ export function AiSection() {
       if (!k) return
       try {
         const list = await listModels(k)
-        if (alive) setModels(list)
+        if (!alive) return
+        setModels(list)
+        // the light model for the fast mode, if there is a newer one or none yet
+        const lite = pickLite(list)
+        if (lite && lite !== (await getSetting('ai.fastModel')))
+          await setSetting('ai.fastModel', lite)
       } catch {
         /* offline — the saved model is still used */
       }
@@ -64,6 +82,7 @@ export function AiSection() {
       if (!best) throw new AiError('no models', 'model')
       await saveSecret('ai.gemini', value)
       await setSetting('ai.model', best)
+      await setSetting('ai.fastModel', pickLite(list) ?? null)
       setModels(list)
       setKey('')
       toast(t('ai.connected'))
@@ -88,15 +107,18 @@ export function AiSection() {
     try {
       const k = await readSecret('ai.gemini')
       if (!k) throw new Error((await hasSecret('ai.gemini')) ? 'key locked by PIN' : 'no key')
+      const started = performance.now()
       await askJson<{ ok?: boolean }>({
         key: k,
-        model: model ?? '',
+        model: await modelFor(k),
         system: 'Answer with JSON {"ok": true}.',
         history: [{ role: 'user', text: 'ping' }],
+        fast: 'parse',
       })
       localStorage.removeItem('ai.lastError')
       setLastError(null)
-      toast(t('ai.checkOk'))
+      setTimings(readTimings())
+      toast(t('ai.checkOk', { s: ((performance.now() - started) / 1000).toFixed(1) }))
     } catch (e) {
       rememberError(e)
       setLastError(localStorage.getItem('ai.lastError'))
@@ -112,6 +134,7 @@ export function AiSection() {
   const disconnect = async () => {
     await saveSecret('ai.gemini', null)
     await setSetting('ai.model', null)
+    await setSetting('ai.fastModel', null)
     setModels([])
     toast(t('ai.disconnected'))
   }
@@ -174,6 +197,23 @@ export function AiSection() {
               <CheckCircle2 size={18} className="text-income" aria-hidden />
               {t('ai.ready')}
             </p>
+            <div className="flex flex-col gap-1.5 text-sm">
+              <span className="text-muted">{t('ai.speed')}</span>
+              <Segmented<'fast' | 'smart'>
+                ariaLabel={t('ai.speed')}
+                value={speed}
+                onChange={(v) => void setSetting('ai.speed', v)}
+                options={[
+                  { value: 'fast', label: t('ai.speedFast') },
+                  { value: 'smart', label: t('ai.speedSmart') },
+                ]}
+              />
+              <span className="text-xs text-muted">
+                {speed === 'fast'
+                  ? t('ai.speedFastHint', { model: fastModel ?? '—' })
+                  : t('ai.speedSmartHint')}
+              </span>
+            </div>
             <label className="flex flex-col gap-1.5 text-sm">
               <span className="text-muted">{t('ai.model')}</span>
               <select
@@ -210,6 +250,19 @@ export function AiSection() {
                 {t('ai.disconnect')}
               </button>
             </div>
+            {timings.length > 0 && (
+              <div className="rounded-xl bg-surface-2/60 px-3 py-2 text-xs leading-relaxed text-muted">
+                <p className="font-medium">{t('ai.timings')}</p>
+                {timings.map((x) => (
+                  <p key={x.at} className="tabular break-words">
+                    {(x.ms / 1000).toFixed(1)} с · {x.model}
+                    {x.thinking !== '—' ? ` · ${x.thinking}` : ''}
+                    {x.photo ? ' · 📷' : ''}
+                    {x.tries > 1 ? ` · ${t('ai.tries', { n: x.tries })}` : ''}
+                  </p>
+                ))}
+              </div>
+            )}
             {lastError && (
               <p className="rounded-xl bg-surface-2/60 px-3 py-2 text-xs leading-snug break-words text-muted">
                 <span className="font-medium">{t('ai.lastError')}:</span> {lastError}

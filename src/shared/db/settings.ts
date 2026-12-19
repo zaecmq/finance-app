@@ -44,6 +44,10 @@ export interface Settings {
   'mono.rules': Record<string, string>
   /** AI (Gemini): the model to use (picked automatically, can be changed) */
   'ai.model': string | null
+  /** AI: 'fast' = the light model (Flash-Lite) for everything, 'smart' = the model above */
+  'ai.speed': 'fast' | 'smart'
+  /** AI: the light model for 'fast' (picked automatically from the key's models) */
+  'ai.fastModel': string | null
   /** AI: the assistant may see my sums (balances, month totals) when I ask it something */
   'ai.shareNumbers': boolean
   /** BingX: address of the user's own Cloudflare Worker that passes requests to the exchange */
@@ -156,6 +160,8 @@ export const SETTING_DEFAULTS: Settings = {
   'mono.log': [],
   'mono.everLinked': [],
   'ai.model': null,
+  'ai.speed': 'fast',
+  'ai.fastModel': null,
   'ai.shareNumbers': false,
   'bingx.proxy': null,
   fop: {

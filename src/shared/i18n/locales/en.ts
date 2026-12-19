@@ -1257,7 +1257,15 @@ const en: Messages = {
     err_busy: 'Google servers are overloaded right now — try in a minute',
     lastError: 'Last error (for checking)',
     check: 'Check connection',
-    checkOk: 'All good — the AI answers',
+    checkOk: 'All good — the AI answered in {{s}} s',
+    speed: 'Answer speed',
+    speedFast: 'Fast',
+    speedSmart: 'Smarter',
+    speedFastHint:
+      'A light model ({{model}}) — answers several times sooner; enough for phrases and receipts.',
+    speedSmartHint: 'The model below — slower, but better for hard questions in the chat.',
+    timings: 'Latest AI answers',
+    tries: 'tries: {{n}}',
     err_other: 'The AI could not answer — try again',
   },
   voice: {

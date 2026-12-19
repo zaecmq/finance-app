@@ -272,11 +272,14 @@ export async function scanReceipt(
   }
 }
 
-/** a photo for the AI: the stored copy (≤1280 px) and a sharper one as base64 JPEG (≤1600 px) */
+/**
+ * A photo for the AI: the stored copy (≤1280 px) and the one sent, base64 JPEG ≤1400 px
+ * (Gemini reads a receipt well at that size; a smaller file goes up faster on mobile data).
+ */
 export async function photoForAi(file: Blob): Promise<{ photo?: Blob; base64: string }> {
   const img = await loadBitmap(file)
   const photo = await toBlob(toCanvas(img, 1280), 0.72)
-  const big = toCanvas(img, 1600).toDataURL('image/jpeg', 0.82)
+  const sent = toCanvas(img, 1400).toDataURL('image/jpeg', 0.78)
   img.close()
-  return { photo, base64: big.slice(big.indexOf(',') + 1) }
+  return { photo, base64: sent.slice(sent.indexOf(',') + 1) }
 }

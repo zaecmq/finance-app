@@ -36,9 +36,15 @@ function reason(status: number, text: string): string {
   return `HTTP ${status} ${text}`.trim().slice(0, 300)
 }
 
-async function call<T>(key: string, path: string, body?: unknown): Promise<T> {
+async function call<T>(
+  key: string,
+  path: string,
+  body?: unknown,
+  stats?: { tries: number },
+): Promise<T> {
   // overloaded / internal errors are usually gone in a few seconds → try up to 3 times
   for (let attempt = 0; ; attempt++) {
+    if (stats) stats.tries++
     let res: Response
     try {
       res = await fetch(BASE + path, {
@@ -115,6 +121,14 @@ export function pickModel(models: ModelInfo[]): string | undefined {
   return [...models].sort((a, b) => score(b.id) - score(a.id))[0]?.id
 }
 
+/** the light, fastest model: the newest stable "flash-lite" */
+export function pickLite(models: ModelInfo[]): string | undefined {
+  const lite = models.filter(
+    (m) => /flash-lite/i.test(m.id) && !/(preview|exp|experimental)/i.test(m.id),
+  )
+  return lite.sort((a, b) => version(b.id) - version(a.id) || a.id.length - b.id.length)[0]?.id
+}
+
 export interface Turn {
   role: 'user' | 'model'
   text: string
@@ -131,7 +145,53 @@ export type Part = { text: string } | { inlineData: { mimeType: string; data: st
  */
 export type Speed = 'parse' | 'chat'
 type Thinking = { thinkingLevel: string } | { thinkingBudget: number } | null
-const thinkingOk = new Map<string, Thinking>()
+/** what thinking setting worked for a model (kept between launches: no refused request each time) */
+const thinkingOk = new Map<string, Thinking>(
+  (() => {
+    try {
+      return Object.entries(JSON.parse(localStorage.getItem('ai.thinking') ?? '{}')) as [
+        string,
+        Thinking,
+      ][]
+    } catch {
+      return []
+    }
+  })(),
+)
+function rememberThinking(memo: string, t: Thinking) {
+  if (thinkingOk.get(memo) === t) return
+  thinkingOk.set(memo, t)
+  try {
+    localStorage.setItem('ai.thinking', JSON.stringify(Object.fromEntries(thinkingOk)))
+  } catch {
+    /* private mode */
+  }
+}
+
+export interface AiTiming {
+  at: number
+  ms: number
+  model: string
+  thinking: string
+  /** requests sent (refused thinking settings and retries of busy servers count) */
+  tries: number
+  photo: boolean
+}
+/** the last answers' timings, newest first (shown in Settings → AI to see what is slow) */
+export function readTimings(): AiTiming[] {
+  try {
+    return JSON.parse(localStorage.getItem('ai.timings') ?? '[]') as AiTiming[]
+  } catch {
+    return []
+  }
+}
+function logTiming(t: AiTiming) {
+  try {
+    localStorage.setItem('ai.timings', JSON.stringify([t, ...readTimings()].slice(0, 6)))
+  } catch {
+    /* private mode */
+  }
+}
 
 export function thinkingSteps(model: string, speed: Speed): Thinking[] {
   const v = version(model)
@@ -188,12 +248,16 @@ export async function askJson<T>(p: {
     promptFeedback?: { blockReason?: string }
   }
   const path = `/models/${p.model}:generateContent`
+  const started = performance.now()
+  const stats = { tries: 0 }
+  let used: Thinking = null
   let r: Resp | undefined
   for (let i = 0; ; i++) {
     const thinking = steps[i]
     try {
-      r = await call<Resp>(p.key, path, body(thinking))
-      if (p.fast) thinkingOk.set(memo, thinking)
+      r = await call<Resp>(p.key, path, body(thinking), stats)
+      used = thinking
+      if (p.fast) rememberThinking(memo, thinking)
       break
     } catch (e) {
       if (!(e instanceof AiError) || e.kind !== 'other') throw e
@@ -201,13 +265,21 @@ export async function askJson<T>(p: {
       if (i + 1 < steps.length && /think/i.test(e.message)) continue
       // an API change in generationConfig → try once without it (the prompt asks for JSON anyway)
       if (/generation_?config|responseMimeType/i.test(e.message)) {
-        r = await call<Resp>(p.key, path, { ...body(null), generationConfig: undefined })
+        r = await call<Resp>(p.key, path, { ...body(null), generationConfig: undefined }, stats)
         break
       }
       throw e
     }
   }
-  const c = r.candidates?.[0]
+  logTiming({
+    at: Date.now(),
+    ms: Math.round(performance.now() - started),
+    model: p.model,
+    thinking: used ? String(Object.values(used)[0]) : '—',
+    tries: stats.tries,
+    photo: !!p.attach?.length,
+  })
+  const c = r!.candidates?.[0]
   const text =
     c?.content?.parts
       ?.filter((x) => !x.thought)
@@ -215,7 +287,7 @@ export async function askJson<T>(p: {
       .join('') ?? ''
   if (!text.trim())
     throw new AiError(
-      `empty answer (${r.promptFeedback?.blockReason ?? c?.finishReason ?? 'no candidates'})`,
+      `empty answer (${r!.promptFeedback?.blockReason ?? c?.finishReason ?? 'no candidates'})`,
       'other',
     )
   return parseJsonLoose<T>(text)

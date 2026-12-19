@@ -1,5 +1,4 @@
 import { format } from 'date-fns'
-import { getSetting } from '../../shared/db/settings'
 import type { Account, Category, TransactionType } from '../../shared/db/types'
 import { composeDate } from '../../shared/lib/dates'
 import { decimalsOf } from '../../shared/lib/money'
@@ -8,6 +7,7 @@ import { fallbackModel, LockedKeyError, NoKeyError } from '../assistant/ask'
 import type { QuickDraft } from '../quick/parse'
 import { hasSecret, readSecret } from '../security/secrets'
 import { AiError, askJson, NotJsonError, type Part } from './gemini'
+import { modelFor } from './model'
 
 /**
  * The "ШІ" button: Gemini turns a free-form phrase (typed or spoken) or a photo of a receipt
@@ -57,9 +57,7 @@ async function keyAndModel(): Promise<{ key: string; model: string }> {
     if (await hasSecret('ai.gemini')) throw new LockedKeyError('key locked by PIN')
     throw new NoKeyError('no key')
   }
-  const model = await getSetting('ai.model')
-  if (!model) throw new AiError('no model', 'model')
-  return { key, model }
+  return { key, model: await modelFor(key) }
 }
 
 /** one JSON answer; an overloaded or missing model → once more with another fast one */
