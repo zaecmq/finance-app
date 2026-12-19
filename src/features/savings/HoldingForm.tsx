@@ -1,6 +1,7 @@
 import { addMonths, format } from 'date-fns'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronLeft, FileText, Loader2, Plus, Search, Wallet, X } from 'lucide-react'
+import { CHAIN_META } from '../wallets/chains'
 import { TON_COLOR } from '../ton/api'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -515,6 +516,14 @@ export function HoldingForm() {
               go: () => {
                 closeForm()
                 setTimeout(() => navigate('/ton'), 300)
+              },
+            },
+            {
+              id: 'wallet',
+              meta: { icon: Wallet, color: CHAIN_META.evm.color },
+              go: () => {
+                closeForm()
+                setTimeout(() => navigate('/wallets'), 300)
               },
             },
           ].map((x) => (

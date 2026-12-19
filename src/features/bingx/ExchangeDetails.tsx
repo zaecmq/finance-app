@@ -20,6 +20,8 @@ import type { ExchangeHolding } from '../savings/types'
 import { bingxErrorText } from './BingxPage'
 import { syncBingx, useBingxSync } from './sync'
 import { shortAddress, TON_COLOR } from '../ton/api'
+import { syncAddressWallet, useWalletSync } from '../wallets/sync'
+import { walletErrorLine, walletErrorText, walletMeta } from '../wallets/WalletsPage'
 import { syncTon, useTonSync } from '../ton/sync'
 import { tonErrorText } from '../ton/TonPage'
 
@@ -76,12 +78,16 @@ export function ExchangeDetails({
   const { rates } = useRates()
   const bingxRunning = useBingxSync((s) => s.running)
   const tonRunning = useTonSync((s) => s.running)
+  const walletRunning = useWalletSync((s) => s.running)
   const [confirm, setConfirm] = useState(false)
   const [invested, setInvested] = useState<string | null>(null)
   const { holding: h, state: s } = item
   if (h.kind !== 'exchange') return null
   const ton = h.exchange === 'ton'
-  const running = ton ? !!tonRunning[h.id] : bingxRunning
+  /** a wallet read by its address (MetaMask, Tron, Bitcoin, Solana) */
+  const addr = h.exchange === 'wallet'
+  const wallet = ton || addr
+  const running = ton ? !!tonRunning[h.id] : addr ? !!walletRunning[h.id] : bingxRunning
 
   const usd = (cents: number, signed = false) => (
     <Money>{formatFloat(cents, 'USD', lang, 2, signed)}</Money>
@@ -97,10 +103,11 @@ export function ExchangeDetails({
   const refresh = async () => {
     try {
       if (ton) await syncTon(h)
+      else if (addr) await syncAddressWallet(h)
       else await syncBingx()
-      toast(ton ? t('ton.synced') : t('bingx.synced'))
+      toast(wallet ? t('ton.synced') : t('bingx.synced'))
     } catch (e) {
-      toast(ton ? tonErrorText(t, e) : bingxErrorText(t, e), 'error')
+      toast(ton ? tonErrorText(t, e) : addr ? walletErrorText(t, e) : bingxErrorText(t, e), 'error')
     }
   }
   const pct = (v: number) =>
@@ -126,8 +133,8 @@ export function ExchangeDetails({
       <Sheet open onClose={onClose} title={h.name}>
         <div className="flex flex-col gap-4">
           <div className="flex items-center gap-3">
-            {ton ? (
-              <IconBadge icon={Wallet} color={TON_COLOR} size={48} />
+            {wallet ? (
+              <IconBadge icon={Wallet} color={ton ? TON_COLOR : walletMeta(h).color} size={48} />
             ) : (
               <IconBadge
                 icon={KIND_META.exchange.icon}
@@ -139,7 +146,7 @@ export function ExchangeDetails({
               <p className="tabular text-3xl font-bold tracking-tight">{usd(s.value)}</p>
               <p className="truncate text-sm text-muted">
                 {inMine(s.value) && <>≈ {inMine(s.value)} · </>}
-                {ton && h.address && <>{shortAddress(h.address)} · </>}
+                {wallet && h.address && <>{shortAddress(h.address)} · </>}
                 {t('bingx.updated', {
                   ago: formatDistanceToNow(h.syncedAt, { addSuffix: true, locale: dfLocale(lang) }),
                 })}
@@ -158,7 +165,7 @@ export function ExchangeDetails({
 
           {h.error && (
             <p className="rounded-2xl bg-expense/10 px-3 py-2 text-sm text-expense">
-              {t('bingx.lastError')}: {h.error}
+              {walletErrorLine(t, h.error)}
             </p>
           )}
 
@@ -211,7 +218,7 @@ export function ExchangeDetails({
           </div>
 
           {h.parts.length > 0 && (
-            <Block title={t('bingx.parts')}>
+            <Block title={addr ? t('wallets.networks') : t('bingx.parts')}>
               {h.parts.map((p) => (
                 <Line
                   key={p.type}
@@ -265,14 +272,15 @@ export function ExchangeDetails({
           )}
 
           {h.assets.length > 0 && (
-            <Block title={ton ? t('ton.coins') : t('bingx.assets')}>
+            <Block title={wallet ? t('ton.coins') : t('bingx.assets')}>
               {h.assets.slice(0, 30).map((a) => (
                 <Line
-                  key={`${a.where}-${a.asset}`}
+                  key={`${a.where}-${a.net ?? ''}-${a.asset}`}
                   left={a.asset}
                   sub={
                     <Money>
                       {qty(a.qty)}
+                      {a.net && h.parts.length > 1 ? ` · ${a.net}` : ''}
                       {a.where === 'wallet'
                         ? a.price
                           ? ` · $${qty(a.price)}`
@@ -298,7 +306,10 @@ export function ExchangeDetails({
           )}
 
           <div className="grid grid-cols-3 gap-2">
-            <PrimaryButton tone="ghost" onClick={() => go(ton ? '/ton' : '/bingx')}>
+            <PrimaryButton
+              tone="ghost"
+              onClick={() => go(ton ? '/ton' : addr ? '/wallets' : '/bingx')}
+            >
               <Settings2 size={16} />
               <span className="text-sm">{t('bingx.settings')}</span>
             </PrimaryButton>
@@ -320,7 +331,7 @@ export function ExchangeDetails({
             </PrimaryButton>
           </div>
           <p className="px-1 text-xs text-muted">
-            {ton ? t('ton.detailsHint') : t('bingx.detailsHint')}
+            {wallet ? t('ton.detailsHint') : t('bingx.detailsHint')}
           </p>
         </div>
       </Sheet>
@@ -336,7 +347,7 @@ export function ExchangeDetails({
         }}
         onClose={() => setConfirm(false)}
       >
-        {ton ? t('ton.deleteText') : t('bingx.deleteText')}
+        {wallet ? t('ton.deleteText') : t('bingx.deleteText')}
       </ConfirmSheet>
     </>
   )

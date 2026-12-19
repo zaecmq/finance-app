@@ -13,6 +13,7 @@ import { Page } from '../../shared/ui/Page'
 import { formatFloat } from '../../shared/ui/Ticker'
 import { FinnhubCard } from '../bingx/FinnhubCard'
 import type { ExchangeHolding } from '../savings/types'
+import { CHAIN_META } from '../wallets/chains'
 import { TON_COLOR } from '../ton/api'
 
 export const hubIcon = (Icon: LucideIcon, color: string) => (
@@ -51,6 +52,7 @@ export function ExchangesPage() {
   const synced = useSyncedHoldings()
   const bingx = synced.find((h) => h.exchange === 'bingx')
   const wallets = synced.filter((h) => h.exchange === 'ton')
+  const others = synced.filter((h) => h.exchange === 'wallet')
   const usd = (cents: number) => <Money>{formatFloat(cents, 'USD', lang, 0)}</Money>
 
   return (
@@ -84,6 +86,19 @@ export function ExchangesPage() {
                 )
               }
               onClick={() => navigate('/ton')}
+            />
+            <ListRow
+              icon={hubIcon(Wallet, CHAIN_META.evm.color)}
+              title={t('wallets.title')}
+              subtitle={t('wallets.hint')}
+              right={
+                others.length ? (
+                  <Status ok>{usd(others.reduce((s, w) => s + w.value, 0))}</Status>
+                ) : (
+                  <Status>{t('hub.notConnected')}</Status>
+                )
+              }
+              onClick={() => navigate('/wallets')}
             />
           </GlassCard>
           <p className="px-1 text-xs text-muted">{t('hub.moreExchanges')}</p>

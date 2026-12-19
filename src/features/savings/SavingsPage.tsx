@@ -24,6 +24,7 @@ import { useHoldingSheets } from './store'
 import { isStock, type Holding, type HoldingKind } from './types'
 import { syncBingxIfStale } from '../bingx/sync'
 import { syncTonIfStale } from '../ton/sync'
+import { syncAddressWalletsIfStale } from '../wallets/sync'
 import { Money, maskText } from '../../shared/ui/Money'
 
 const ORDER: HoldingKind[] = ['deposit', 'bond', 'earn', 'crypto']
@@ -43,6 +44,7 @@ export function SavingsPage() {
     void syncBingxIfStale()
     // TON wallets too
     void syncTonIfStale()
+    void syncAddressWalletsIfStale()
   }, [])
   const now = useNow(5000)
   const { items, pricesError } = useHoldingStates(now)

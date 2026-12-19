@@ -8,7 +8,13 @@ import { getSetting, setSetting, type SecretBox } from '../../shared/db/settings
  * of an unlocked device.
  */
 export type SecretName =
-  'mono.token' | 'ai.gemini' | 'bingx.key' | 'bingx.secret' | 'finnhub.key' | 'tonapi.key'
+  | 'mono.token'
+  | 'ai.gemini'
+  | 'bingx.key'
+  | 'bingx.secret'
+  | 'finnhub.key'
+  | 'tonapi.key'
+  | 'trongrid.key'
 
 const ITERATIONS = 150_000
 let sessionPin: string | null = null

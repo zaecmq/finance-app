@@ -122,9 +122,12 @@ export interface CryptoLot {
  */
 export interface ExchangeHolding extends HoldingBase {
   kind: 'exchange'
-  exchange: 'bingx' | 'ton'
-  /** TON wallet: its public address (read-only) */
+  /** bingx: the exchange · ton: a TON wallet · wallet: another wallet read by its address */
+  exchange: 'bingx' | 'ton' | 'wallet'
+  /** wallets: the public address (read-only) */
   address?: string
+  /** 'wallet': which kind of address (Ethereum-type, Tron, Bitcoin, Solana) */
+  chain?: 'evm' | 'tron' | 'btc' | 'sol'
   /** total in USD cents */
   value: number
   /** what I put in, USD cents (entered by hand, optional) → P&L */
@@ -140,6 +143,8 @@ export interface ExchangeHolding extends HoldingBase {
     /** wallet: price in USD and its change over 24 hours, % */
     price?: number
     change24h?: number
+    /** wallet: the network the coin is on (Ethereum, Base, Tron…) */
+    net?: string
   }[]
   /** open perpetual futures positions */
   positions: {

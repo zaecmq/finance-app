@@ -9,6 +9,7 @@ import {
   type LucideIcon,
   Wallet,
 } from 'lucide-react'
+import { walletMeta } from '../wallets/WalletsPage'
 import { TON_COLOR } from '../ton/api'
 import { useTranslation } from 'react-i18next'
 import { intlLocale } from '../../shared/lib/money'
@@ -153,16 +154,18 @@ function ExchangeRow({ item }: { item: HoldingWithState }) {
     >
       {h.exchange === 'ton' ? (
         <IconBadge icon={Wallet} color={TON_COLOR} size={44} />
+      ) : h.exchange === 'wallet' ? (
+        <IconBadge icon={Wallet} color={walletMeta(h).color} size={44} />
       ) : (
         <IconBadge icon={KIND_META.exchange.icon} color={KIND_META.exchange.color} size={44} />
       )}
       <span className="min-w-0 flex-1">
         <span className="block truncate font-semibold">{h.name}</span>
         <span className={`block truncate text-sm ${h.error ? 'text-expense' : 'text-muted'}`}>
-          {h.error
-            ? h.exchange === 'ton'
-              ? t('ton.syncFailedShort')
-              : t('bingx.syncFailedShort')
+          {h.error && !h.error.startsWith('partial: ')
+            ? h.exchange === 'bingx'
+              ? t('bingx.syncFailedShort')
+              : t('ton.syncFailedShort')
             : pos
               ? t('bingx.positions', { count: pos })
               : t('bingx.coins', { count: h.assets.length })}
