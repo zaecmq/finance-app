@@ -3,7 +3,6 @@ import {
   Briefcase,
   CalendarCheck,
   CandlestickChart,
-  MessageCircleHeart,
   Coins,
   Gift,
   Landmark,
@@ -21,6 +20,8 @@ import { Page } from '../../shared/ui/Page'
 import { useMoneySummary } from '../settings/SettingsPage'
 import { useSyncedHoldings } from './HubPages'
 import { useAssistant } from '../assistant/AssistantSheet'
+import { useBuddyName } from '../hare/buddy'
+import { PixelHare } from '../hare/PixelHare'
 import { usePrefs } from '../../shared/prefs/store'
 import { useSetting } from '../../shared/db/settings'
 
@@ -29,7 +30,8 @@ export function MorePage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const moneySummary = useMoneySummary()
-  const assistantRow = usePrefs((s) => s.assistant && !s.homeHare)
+  const assistantRow = usePrefs((s) => s.assistant)
+  const buddy = useBuddyName()
   const showAssistant = useAssistant((s) => s.show)
   const fopOn = useSetting('fop').enabled
   const monoOn = !!useSetting('secrets')['mono.token']
@@ -143,11 +145,15 @@ export function MorePage() {
               subtitle={moneySummary}
               onClick={() => navigate('/money')}
             />
-            {/* the hare is hidden on Home → the assistant opens from here */}
+            {/* the assistant: also a double tap on the chibi */}
             {assistantRow && (
               <ListRow
-                icon={icon(MessageCircleHeart, '#F472B6')}
-                title={t('more.assistant')}
+                icon={
+                  <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-accent/15">
+                    <PixelHare reaction="idle" size={38} />
+                  </span>
+                }
+                title={t('more.assistant', { buddy })}
                 subtitle={t('more.assistantHint')}
                 onClick={() => showAssistant()}
               />

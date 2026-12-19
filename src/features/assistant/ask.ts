@@ -41,12 +41,18 @@ export function cleanHistory(turns: Turn[]): Turn[] {
 
 const LANG: Record<string, string> = { uk: 'українською', en: 'English', ru: 'русском' }
 
-export function systemPrompt(p: { name: string; lang: string; summary: string | null }): string {
+export function systemPrompt(p: {
+  name: string
+  /** what animal the character is (зайчик, котик…) */
+  animal?: string
+  lang: string
+  summary: string | null
+}): string {
   const list = (o: Record<string, string>) =>
     Object.entries(o)
       .map(([k, v]) => `- ${k}${v ? `: ${v}` : ''}`)
       .join('\n')
-  return `Ти — ${p.name}, мультяшний заєць-помічник у додатку особистого бюджету.
+  return `Ти — ${p.name}, піксельний персонаж-помічник (${p.animal ?? 'зайчик'}) у додатку особистого бюджету.
 Відповідай мовою користувача (за замовчуванням ${LANG[p.lang] ?? 'українською'}), дружньо і коротко: 1–4 речення, без markdown-заголовків.
 Ти допомагаєш: 1) як користуватися додатком — опирайся на довідку нижче, називай кнопки й шлях («Ще → Monobank»); 2) з питаннями про гроші користувача — лише з даних нижче, нічого не вигадуй.
 Не давай персональних інвестиційних порад; загальні поради щодо бюджету можна.
@@ -66,7 +72,7 @@ ${list(ACTIONS)}`
 /** One question to the assistant (with the recent conversation). */
 export async function askAssistant(
   history: Turn[],
-  opts: { name: string; lang: string; rates: RatesToUAH | undefined },
+  opts: { name: string; animal?: string; lang: string; rates: RatesToUAH | undefined },
 ): Promise<AssistantReply> {
   const key = await readSecret('ai.gemini')
   if (!key) {
@@ -89,7 +95,8 @@ export async function askAssistant(
     askJson<Partial<AssistantReply>>({
       key,
       model: m,
-      system: systemPrompt({ name: opts.name, lang: opts.lang, summary }),
+      system: systemPrompt({ name: opts.name, animal: opts.animal, lang: opts.lang, summary }),
+      fast: 'chat',
       history: cleanHistory(history.slice(-12)),
     })
   let raw: Partial<AssistantReply>

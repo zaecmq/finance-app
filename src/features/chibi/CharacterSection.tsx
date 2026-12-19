@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { usePrefs } from '../../shared/prefs/store'
 import { GlassCard } from '../../shared/ui/GlassCard'
-import { Label } from '../../shared/ui/Field'
+import { Label, TextField } from '../../shared/ui/Field'
 import { Switch } from '../../shared/ui/Switch'
 import { COLS, ROWS, SKINS, drawChibi, type SkinId } from './sprites'
 
@@ -30,34 +30,27 @@ function SkinPreview({ skin, hoodie }: { skin: SkinId; hoodie: string }) {
   )
 }
 
-/** Settings → Appearance: the pixel character on Home (on/off, which one). */
+/**
+ * Settings → Appearance: the pixel character. It walks on Home and is also the assistant
+ * (its face in the chat), so the skin picker stays even with the walking chibi off.
+ */
 export function CharacterSection() {
   const { t } = useTranslation()
-  const { chibi, chibiSkin, accentBase, setChibi, setChibiSkin, homeHare, setHomeHare, assistant } =
-    usePrefs()
+  const { chibi, chibiSkin, accentBase, setChibi, setChibiSkin, assistant } = usePrefs()
+  const assistantName = usePrefs((s) => s.assistantName)
+  const setAssistantName = usePrefs((s) => s.setAssistantName)
   return (
     <GlassCard className="flex flex-col gap-4">
-      {/* the hare belongs to the assistant: with the assistant off there is nothing to show */}
-      {assistant && (
-        <>
-          <div className="flex items-center gap-3">
-            <span className="min-w-0 flex-1">
-              <span className="block font-medium">{t('hare.homeTitle')}</span>
-              <span className="block text-sm text-muted">{t('hare.homeHint')}</span>
-            </span>
-            <Switch checked={homeHare} onChange={setHomeHare} label={t('hare.homeTitle')} />
-          </div>
-          <div className="h-px bg-line" />
-        </>
-      )}
       <div className="flex items-center gap-3">
         <span className="min-w-0 flex-1">
           <span className="block font-medium">{t('chibi.title')}</span>
-          <span className="block text-sm text-muted">{t('chibi.hint')}</span>
+          <span className="block text-sm text-muted">
+            {t(assistant ? 'chibi.hintAssistant' : 'chibi.hint')}
+          </span>
         </span>
         <Switch checked={chibi} onChange={setChibi} label={t('chibi.title')} />
       </div>
-      {chibi && (
+      {(chibi || assistant) && (
         <div>
           <Label>{t('chibi.skin')}</Label>
           <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label={t('chibi.skin')}>
@@ -77,8 +70,20 @@ export function CharacterSection() {
               </button>
             ))}
           </div>
-          <p className="mt-2 px-1 text-xs text-muted">{t('chibi.tips')}</p>
+          {chibi && <p className="mt-2 px-1 text-xs text-muted">{t('chibi.tips')}</p>}
+          {!chibi && assistant && (
+            <p className="mt-2 px-1 text-xs text-muted">{t('chibi.offAssistant')}</p>
+          )}
         </div>
+      )}
+      {assistant && (
+        <TextField
+          label={t('chibi.name')}
+          value={assistantName}
+          maxLength={24}
+          placeholder={t(`buddy.names.${chibiSkin}`)}
+          onChange={(e) => setAssistantName(e.target.value)}
+        />
       )}
     </GlassCard>
   )

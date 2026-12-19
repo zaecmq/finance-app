@@ -122,6 +122,31 @@ export interface Turn {
 
 export type Part = { text: string } | { inlineData: { mimeType: string; data: string } }
 
+/**
+ * How long the model may "think" before answering. Flash models think at a medium level by
+ * default, which is the main wait; parsing a phrase or a receipt needs almost none, a chat
+ * answer a little. Gemini 3+ takes a level, 2.5 a token budget. Not every model accepts
+ * every level, so a refused one steps up (minimal → low → the model's default) and the
+ * model remembers what worked for this session.
+ */
+export type Speed = 'parse' | 'chat'
+type Thinking = { thinkingLevel: string } | { thinkingBudget: number } | null
+const thinkingOk = new Map<string, Thinking>()
+
+export function thinkingSteps(model: string, speed: Speed): Thinking[] {
+  const v = version(model)
+  if (v >= 3) {
+    if (/pro/i.test(model)) return [{ thinkingLevel: 'low' }, null]
+    return speed === 'parse'
+      ? [{ thinkingLevel: 'minimal' }, { thinkingLevel: 'low' }, null]
+      : [{ thinkingLevel: 'low' }, null]
+  }
+  // 2.5: flash and flash-lite can switch thinking off; pro cannot
+  if (v >= 2.5 && !/pro/i.test(model))
+    return [{ thinkingBudget: speed === 'parse' ? 0 : 512 }, null]
+  return [null]
+}
+
 /** Ask the model; it must answer with one JSON object (we also accept it wrapped in text). */
 export async function askJson<T>(p: {
   key: string
@@ -130,6 +155,8 @@ export async function askJson<T>(p: {
   history: Turn[]
   /** extra parts for the last user message (photo / audio) */
   attach?: Part[]
+  /** think as little as the task allows (faster); unset = the model's default */
+  fast?: Speed
 }): Promise<T> {
   const contents = p.history.map((t, i) => ({
     role: t.role,
@@ -138,11 +165,21 @@ export async function askJson<T>(p: {
       ...(i === p.history.length - 1 && t.role === 'user' ? (p.attach ?? []) : []),
     ],
   }))
-  const body = {
+  const generationConfig = { responseMimeType: 'application/json', temperature: 0.6 }
+  const body = (thinking: Thinking) => ({
     systemInstruction: { parts: [{ text: p.system }] },
     contents,
-    generationConfig: { responseMimeType: 'application/json', temperature: 0.6 },
-  }
+    generationConfig: thinking
+      ? { ...generationConfig, thinkingConfig: thinking }
+      : generationConfig,
+  })
+  const memo = `${p.model}|${p.fast ?? ''}`
+  const remembered = thinkingOk.get(memo)
+  const steps = !p.fast
+    ? [null]
+    : remembered !== undefined
+      ? [remembered]
+      : thinkingSteps(p.model, p.fast)
   type Resp = {
     candidates?: {
       content?: { parts?: { text?: string; thought?: boolean }[] }
@@ -150,21 +187,25 @@ export async function askJson<T>(p: {
     }[]
     promptFeedback?: { blockReason?: string }
   }
-  let r: Resp
-  try {
-    r = await call<Resp>(p.key, `/models/${p.model}:generateContent`, body)
-  } catch (e) {
-    // an API change in generationConfig → try once without it (the prompt asks for JSON anyway)
-    if (
-      e instanceof AiError &&
-      e.kind === 'other' &&
-      /generation_?config|responseMimeType/i.test(e.message)
-    ) {
-      r = await call<Resp>(p.key, `/models/${p.model}:generateContent`, {
-        ...body,
-        generationConfig: undefined,
-      })
-    } else throw e
+  const path = `/models/${p.model}:generateContent`
+  let r: Resp | undefined
+  for (let i = 0; ; i++) {
+    const thinking = steps[i]
+    try {
+      r = await call<Resp>(p.key, path, body(thinking))
+      if (p.fast) thinkingOk.set(memo, thinking)
+      break
+    } catch (e) {
+      if (!(e instanceof AiError) || e.kind !== 'other') throw e
+      // this model does not take that thinking setting → the next, slower one
+      if (i + 1 < steps.length && /think/i.test(e.message)) continue
+      // an API change in generationConfig → try once without it (the prompt asks for JSON anyway)
+      if (/generation_?config|responseMimeType/i.test(e.message)) {
+        r = await call<Resp>(p.key, path, { ...body(null), generationConfig: undefined })
+        break
+      }
+      throw e
+    }
   }
   const c = r.candidates?.[0]
   const text =

@@ -576,8 +576,8 @@ const en: Messages = {
     tonHint: 'TON wallet balance in savings',
     fopHint: 'Taxes, income limit, deadlines',
     fopHintOff: 'For sole traders — turn on if you are one',
-    assistant: 'Assistant',
-    assistantHint: 'Questions about your money and the app',
+    assistant: 'Assistant {{buddy}}',
+    assistantHint: 'Ask about money and the app · or double-tap the character',
     cashbackHint: 'How much on each card, withdraw to an account',
     bingxHint: 'Exchange balance and open positions in savings',
     marketsHint: 'Charts of currencies, crypto, stocks',
@@ -983,13 +983,16 @@ const en: Messages = {
     deleteTitle: 'Delete from the wishlist?',
   },
   hare: {
-    homeTitle: 'Assistant hare on Home',
-    homeHint:
-      'The hare in the top left. Turned off, open the assistant with a double tap on the chibi or from More',
-    name: 'Bunny',
-    gallery: 'Hare reactions',
-    openGallery: 'See the hare reactions',
-    tapHint: 'Tap the hare to ask',
+    gallery: 'Assistant reactions',
+    openGallery: 'See the assistant reactions',
+  },
+  buddy: {
+    names: {
+      hare: 'Bunny',
+      cat: 'Whiskers',
+      fox: 'Foxy',
+      penguin: 'Waddles',
+    },
   },
   bingx: {
     title: 'BingX',
@@ -1146,6 +1149,11 @@ const en: Messages = {
     aria: 'Pixel character — tap to make it hop, double-tap to open the assistant',
     title: 'Character on Home',
     hint: 'A pixel chibi walks under the balance and reacts to events',
+    hintAssistant:
+      'A pixel chibi walks under the balance and reacts to events. It is also your assistant — double-tap it to talk',
+    offAssistant:
+      'The character does not walk on Home but stays your assistant: its face is in the chat (More → Assistant).',
+    name: 'Assistant’s name',
     skin: 'Who',
     tips: 'Press and hold to carry it, throw it or swing it round (its head spins, then it gets dizzy). Let go below the strip and it grabs the edge and climbs up. Tap — it hops, double-tap — opens the assistant.',
     skins: {
@@ -1187,7 +1195,8 @@ const en: Messages = {
     locked:
       'The AI key is protected by your PIN, but the app has not been unlocked with it yet. Lock and unlock the app with the PIN (or reconnect the key in AI settings).',
     retry: 'Try again',
-    hello: "Hi! I'm {{name}} 🐰 Ask me how to do something in the app, or about your money.",
+    hello:
+      "Hi! I'm {{name}} {{buddyEmoji}} Ask me how to do something in the app, or about your money.",
     placeholder: 'Ask {{name}}…',
     send: 'Send',
     thinking: '{{name}} is thinking…',
@@ -1218,13 +1227,13 @@ const en: Messages = {
     act_open_reminders: 'Reminders',
   },
   ai: {
-    enabled: 'Assistant',
+    enabled: 'Assistant {{buddy}}',
     enabledHint:
-      'On — the hare on Home, the chat, a double tap on the chibi. Off — no assistant anywhere and no AI is used (the key stays saved).',
+      'On — chat with the assistant: double-tap the character on Home or More → Assistant. Off — no assistant anywhere and no AI is used (the key stays saved).',
     offNote: 'The assistant is off. Turn it on to use the chat and set up the AI again.',
     title: 'AI assistant',
     intro:
-      'A smart assistant (Google Gemini): answers questions about the app and your money, and the hare reacts to the answer. It needs your own key — free on the developer tier. Without a key the app works as before.',
+      'A smart assistant (Google Gemini): answers questions about the app and your money, and the character reacts to the answer. It needs your own key — free on the developer tier. Without a key the app works as before.',
     step1: 'Open aistudio.google.com (button below) and sign in with your Google account.',
     step2: 'Press “Create API key”.',
     step3: 'Copy the key (starts with “AIza”) and paste it here.',
@@ -1509,9 +1518,9 @@ const en: Messages = {
   smart: {
     needKey: 'Connect the AI first: paste a Gemini key in the settings',
     parse: 'Parse with AI',
-    thinking: 'The hare is thinking…',
+    thinking: '{{buddy}} is thinking…',
     photo: 'Receipt with AI',
-    reading: 'Reading the receipt…',
+    reading: '{{buddy}} is reading the receipt…',
     byAi: 'Parsed by the AI — check and save',
     notReceipt: 'No receipt on the photo — try again, closer and straighter',
     receipt: 'Receipt',

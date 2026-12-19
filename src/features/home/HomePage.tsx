@@ -46,7 +46,7 @@ import { speechSupported } from '../voice/useSpeech'
 import { AccountPickerSheet } from '../transactions/AccountSwitch'
 import { TransactionRow } from '../transactions/TransactionList'
 import { Money, maskText } from '../../shared/ui/Money'
-import { HomeHare } from '../hare/HomeHare'
+import { useEventReactions } from '../hare/useEventReactions'
 import { ChibiStrip } from '../chibi/ChibiStrip'
 
 const seeAll = 'text-sm font-medium text-lavender'
@@ -76,6 +76,7 @@ export function HomePage() {
   const balances = useBalances(allAccounts, txs)
   const chibiOn = usePrefs((s) => s.chibi)
   const { rates } = useRates()
+  useEventReactions(rates)
   const [includeOpen, setIncludeOpen] = useState(false)
   const [pickOpen, setPickOpen] = useState(false)
 
@@ -119,8 +120,7 @@ export function HomePage() {
 
         {/* Balance + actions */}
         <section className="relative flex flex-col items-center pt-4 pb-1 text-center lg:col-span-2 lg:pt-6">
-          <HomeHare rates={rates} />
-          <div className="mb-1 flex max-w-[calc(100%-136px)] items-center gap-1 text-sm text-muted">
+          <div className="mb-1 flex max-w-full items-center gap-1 text-sm text-muted">
             <button
               type="button"
               onClick={() => accounts.length && setPickOpen(true)}

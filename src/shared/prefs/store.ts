@@ -29,9 +29,9 @@ interface PrefsState {
   /** the pixel chibi on Home */
   chibi: boolean
   chibiSkin: SkinId
-  /** the assistant hare's face on Home */
-  homeHare: boolean
-  /** the AI assistant as a whole (off: no hare, no chat, no AI calls) */
+  /** the assistant's own name; empty = the character's default (Зайко, Мурчик…) */
+  assistantName: string
+  /** the AI assistant as a whole (off: no chat, no AI calls) */
   assistant: boolean
   /** language of voice input; unset = the interface language */
   voiceLang?: Language
@@ -53,7 +53,7 @@ interface PrefsState {
   setChibi: (on: boolean) => void
   setChibiSkin: (s: SkinId) => void
   setVoiceLang: (l: Language) => void
-  setHomeHare: (on: boolean) => void
+  setAssistantName: (name: string) => void
   setAssistant: (on: boolean) => void
   toggleHideAmounts: () => void
   setDisplayCurrency: (c: string) => void
@@ -77,7 +77,7 @@ export const usePrefs = create<PrefsState>()(
       gradient: false,
       chibi: true,
       chibiSkin: 'hare',
-      homeHare: true,
+      assistantName: '',
       assistant: true,
       hideAmounts: false,
       displayCurrency: 'UAH',
@@ -102,7 +102,7 @@ export const usePrefs = create<PrefsState>()(
       setChibi: (chibi) => set({ chibi }),
       setChibiSkin: (chibiSkin) => set({ chibiSkin }),
       setVoiceLang: (voiceLang) => set({ voiceLang }),
-      setHomeHare: (homeHare) => set({ homeHare }),
+      setAssistantName: (assistantName) => set({ assistantName: assistantName.slice(0, 24) }),
       setAssistant: (assistant) => set({ assistant }),
       toggleHideAmounts: () => set((s) => ({ hideAmounts: !s.hideAmounts })),
       setDisplayCurrency: (displayCurrency) => set({ displayCurrency }),

@@ -1,14 +1,14 @@
 import type { Reaction } from './store'
-import { chibiGrid, chibiPalette, mix } from '../chibi/sprites'
+import { chibiGrid, chibiPalette, mix, type SkinId } from '../chibi/sprites'
 
 /**
- * The assistant hare (17.12, after the user's picture): the bust of the same pixel hare
- * as the chibi on Home — ears, face with a white muzzle, hoodie with strings — on a 36×36
- * grid. Each reaction swaps the eyes, brows, mouth and blush, may add paws (waving,
+ * The assistant (19.12: it is the chibi the user picked — hare, cat, fox or penguin):
+ * the bust of the same pixel character as on Home — ears, face, hoodie with strings — on a
+ * 36×36 grid. Each reaction swaps the eyes, brows, mouth and blush, may add paws (waving,
  * covering the eyes) and a small floating icon.
  */
 export const GRID = 36
-/** the chibi sprite (28 wide) sits in the middle; its rows 0…34 show (a bust) */
+/** the chibi sprite (28 wide) sits in the middle; 35 of its rows show (a bust) */
 const OX = 4
 const OY = 1
 const ROWS_SHOWN = 35
@@ -16,6 +16,8 @@ const ROWS_SHOWN = 35
 const RX = GRID - 8
 
 export interface HareFrame {
+  /** which character (default: the hare) */
+  skin?: SkinId
   reaction: Reaction
   /** 0..n animation step (waving paw, floating icons) */
   step: number
@@ -90,21 +92,21 @@ const EXTRA = {
 
 const FUR = new Set(['L', 'l', 'M'])
 
-function setEyes(g: Grid, pattern: string[]) {
+function setEyes(g: Grid, pattern: string[], bg: string) {
   EYE_X.forEach((x0, k) => {
     for (let j = 0; j < 4; j++)
       for (let t = 0; t < 3; t++) {
-        g[EYE_Y + j][x0 + t] = 'L'
+        g[EYE_Y + j][x0 + t] = bg
         const c = pattern[j][k ? 2 - t : t]
         if (c !== '.') g[EYE_Y + j][x0 + t] = c
       }
   })
 }
 
-function setMouth(g: Grid, pattern: string[]) {
+function setMouth(g: Grid, pattern: string[], top: number) {
   for (let j = 0; j < 3; j++)
     for (let i = 0; i < 8; i++) {
-      const y = MOUTH_TOP + j
+      const y = top + j
       const x = 10 + i
       if (g[y][x] === 'E') g[y][x] = 'W'
       if (pattern[j][i] !== '.' && g[y][x] === 'W') g[y][x] = pattern[j][i]
@@ -123,8 +125,27 @@ function stamp(out: Cell[], pal: Record<string, string>, map: string[], x: numbe
   )
 }
 
-/** a paw seen from the front, with pink pads */
+/** a paw seen from the front, with pads; a fox's is dark, a penguin has a flipper */
 const PAW = ['.KKKKK.', 'KLlLLLK', 'KLPLPLK', 'KLLPLLK', 'KMLLLMK', '.KKKKK.']
+const PAWS: Partial<Record<SkinId, string[]>> = {
+  fox: ['.KKKKK.', 'KFfFFFK', 'KFFFFFK', 'KFFFFFK', 'KfFFFfK', '.KKKKK.'],
+  penguin: ['..KKK..', '.KLLLK.', '.KLlLK.', 'KLLlLLK', 'KLLLLLK', '.KKKKK.'],
+}
+
+/** the first row of a skin's sprite that has anything in it (the ears' tips) */
+const TOPS = new Map<SkinId, number>()
+function topRow(skin: SkinId): number {
+  let t = TOPS.get(skin)
+  if (t === undefined) {
+    const g = chibiGrid(skin)
+    t = Math.max(
+      0,
+      g.findIndex((r) => r.some((c) => c !== '.')),
+    )
+    TOPS.set(skin, t)
+  }
+  return t
+}
 const SLEEVE = 'KjHHHhK'
 const ICONS: Record<NonNullable<Look['icon']>, string[]> = {
   heart: ['.pp.pp.', 'ppppppp', 'ppppppp', '.ppppp.', '..ppp..', '...p...'],
@@ -139,14 +160,19 @@ const ICONS: Record<NonNullable<Look['icon']>, string[]> = {
 
 export function renderHare(f: HareFrame): Cell[] {
   const look = LOOKS[f.reaction] ?? LOOKS.idle
-  const g = chibiGrid('hare')
-  const pal: Record<string, string> = { ...chibiPalette('hare', f.hoodie), ...EXTRA }
+  const skin = f.skin ?? 'hare'
+  const penguin = skin === 'penguin'
+  const g = chibiGrid(skin)
+  const pal: Record<string, string> = { ...chibiPalette(skin, f.hoodie), ...EXTRA }
   pal.j = mix(f.hoodie, '#ffffff', 0.25)
+  // the sprite moves up so the ears' tips are at the top of the frame: dy = sprite row → frame row
+  const top = topRow(skin)
+  const dy = OY - top
 
-  // face
+  // face (a penguin's is white, its mouth sits under the beak)
   const eyes = f.blink && look.eyes !== 'closed' && look.eyes !== 'heart' ? 'closed' : look.eyes
-  setEyes(g, EYES[eyes])
-  setMouth(g, MOUTHS[look.mouth])
+  setEyes(g, EYES[eyes], penguin ? 'W' : 'L')
+  setMouth(g, MOUTHS[look.mouth], penguin ? MOUTH_TOP + 1 : MOUTH_TOP)
   if (look.brows) {
     const cells =
       look.brows === 'worried'
@@ -161,26 +187,28 @@ export function renderHare(f: HareFrame): Cell[] {
             [17, 8],
             [17, 9],
           ]
-    for (const [j, i] of cells) for (const x of [i, 27 - i]) if (FUR.has(g[j][x])) g[j][x] = 'E'
+    for (const [j, i] of cells)
+      for (const x of [i, 27 - i]) if (FUR.has(g[j][x]) || g[j][x] === 'W') g[j][x] = 'E'
   }
   if (look.blush === 'strong')
     for (const j of [23, 24])
       for (let i = 4; i <= 8; i++)
         for (const x of [i, 27 - i]) if (g[j][x] === 'r' || FUR.has(g[j][x])) g[j][x] = 'R'
 
-  // an ear twitch: the tip of the right ear leans out one cell
-  if (f.twitch)
+  // an ear twitch: the tip of the hare's right ear leans out one cell
+  if (f.twitch && skin === 'hare')
     for (let j = 0; j < 3; j++) {
       g[j].splice(27, 1)
       g[j].splice(17, 0, '.')
     }
 
   const out: Cell[] = new Array(GRID * GRID).fill(null)
-  for (let j = 0; j < ROWS_SHOWN; j++)
+  for (let j = top; j < Math.min(g.length, top + ROWS_SHOWN); j++)
     for (let i = 0; i < 28; i++) {
       const c = g[j][i]
-      if (c && c !== '.') out[(j + OY) * GRID + i + OX] = pal[c] ?? null
+      if (c && c !== '.') out[(j + dy) * GRID + i + OX] = pal[c] ?? null
     }
+  const paw = PAWS[skin] ?? PAW
 
   // paws
   const s = f.step
@@ -188,27 +216,28 @@ export function renderHare(f: HareFrame): Cell[] {
     // both paws over the eyes, the arms coming up across the chest
     for (const side of [0, 1]) {
       const px = side ? EYE_X[1] + OX - 2 : EYE_X[0] + OX - 2
-      const py = EYE_Y + OY - 1
+      const py = EYE_Y + dy - 1
       for (let y = py + 5; y < GRID; y++) {
         const off = Math.floor((y - py - 5) / 2)
         stamp(out, pal, [SLEEVE], side ? px + off : px - off, y)
       }
-      stamp(out, pal, PAW, px, py)
+      stamp(out, pal, paw, px, py)
     }
   } else if (look.paws === 'wave' || look.paws === 'point') {
     // one paw raised beside the head; waving rocks it left and right
     const dx = look.paws === 'wave' ? [0, 1, 2, 1][s % 4] : 1
-    const top = look.paws === 'wave' ? 15 : 20
+    // beside the head, at the same height for every skin (the hare's sprite starts lowest)
+    const pawY = (look.paws === 'wave' ? 14 : 19) + dy
     // the arm goes up from the shoulder at the bottom to the paw
-    for (let y = top + 5; y < GRID; y++)
+    for (let y = pawY + 5; y < GRID; y++)
       stamp(
         out,
         pal,
         [SLEEVE],
-        dx - 1 + Math.round(((y - top - 5) * (4 - dx)) / (GRID - top - 6)),
+        dx - 1 + Math.round(((y - pawY - 5) * (4 - dx)) / (GRID - pawY - 6)),
         y,
       )
-    stamp(out, pal, PAW, dx - 1, top)
+    stamp(out, pal, paw, dx - 1, pawY)
   }
 
   // floating icon
@@ -235,7 +264,7 @@ export function renderHare(f: HareFrame): Cell[] {
       break
     case 'tear':
       // a tear running down from the left eye
-      stamp(out, pal, ICONS.tear, EYE_X[0] + OX + 1, EYE_Y + OY + 4 + (s % 5))
+      stamp(out, pal, ICONS.tear, EYE_X[0] + OX + 1, EYE_Y + dy + 4 + (s % 5))
       break
     case 'stars':
       for (const [x, y, k] of [

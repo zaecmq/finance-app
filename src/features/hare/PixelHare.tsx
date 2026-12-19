@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { usePrefs } from '../../shared/prefs/store'
+import type { SkinId } from '../chibi/sprites'
 import { GRID, renderHare } from './pixelHare'
 import type { Reaction } from './store'
 
@@ -12,7 +13,7 @@ const BOUNCE: Partial<Record<Reaction, number>> = {
 }
 
 /**
- * The assistant hare as pixel art. Blinks, twitches an ear, bobs while idle;
+ * The assistant as pixel art — the bust of the chibi picked in Settings → Appearance. Blinks, twitches an ear, bobs while idle;
  * plays the reaction it is given (the frame changes ~8 times a second).
  */
 export function PixelHare({
@@ -20,19 +21,24 @@ export function PixelHare({
   tick = 0,
   size = 64,
   className,
+  skin: skinProp,
 }: {
   reaction: Reaction
   tick?: number
   size?: number
   className?: string
+  /** which character; by default the one picked in the settings */
+  skin?: SkinId
 }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const hoodie = usePrefs((s) => s.accentBase)
-  const live = useRef({ reaction, hoodie, started: 0 })
+  const picked = usePrefs((s) => s.chibiSkin)
+  const skin = skinProp ?? picked
+  const live = useRef({ reaction, hoodie, skin, started: 0 })
 
   useEffect(() => {
-    live.current = { reaction, hoodie, started: Date.now() }
-  }, [reaction, hoodie, tick])
+    live.current = { reaction, hoodie, skin, started: Date.now() }
+  }, [reaction, hoodie, skin, tick])
 
   useEffect(() => {
     const el = ref.current
@@ -51,7 +57,7 @@ export function PixelHare({
     const draw = () => {
       if (document.visibilityState !== 'visible') return
       const now = Date.now()
-      const { reaction, hoodie, started } = live.current
+      const { reaction, hoodie, skin, started } = live.current
       step++
       if (now > nextBlink) {
         blinkUntil = now + 140
@@ -59,6 +65,7 @@ export function PixelHare({
       }
       if (reaction === 'idle' && Math.random() < 0.01) twitchUntil = now + 300
       const cells = renderHare({
+        skin,
         reaction,
         step: reduce ? 0 : step,
         blink: now < blinkUntil,

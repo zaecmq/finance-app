@@ -17,6 +17,7 @@ import { MoneyPage, SettingsPage } from '../features/settings/SettingsPage'
 import { SavingsPage } from '../features/savings/SavingsPage'
 import { TransactionsPage } from '../features/transactions/TransactionsPage'
 import { useApplyPrefs } from '../shared/prefs/useApplyPrefs'
+import { useBuddyVariables } from '../features/hare/buddy'
 import { MotionConfig } from 'motion/react'
 import { lazy, Suspense } from 'react'
 import { AppShell } from './AppShell'
@@ -30,6 +31,7 @@ import { LockGate } from '../features/security/LockGate'
 // HashRouter (#/path) works on any static hosting, incl. GitHub Pages, and offline.
 export function App() {
   useApplyPrefs()
+  useBuddyVariables()
   return (
     <MotionConfig reducedMotion="user">
       <LockGate>

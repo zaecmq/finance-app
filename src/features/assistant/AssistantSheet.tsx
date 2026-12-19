@@ -12,7 +12,8 @@ import { PixelHare } from '../hare/PixelHare'
 import { useHare } from '../hare/store'
 import { useRates } from '../rates/useRates'
 import { useSpeech } from '../voice/useSpeech'
-import { useVoiceLang } from '../../shared/prefs/store'
+import { usePrefs, useVoiceLang } from '../../shared/prefs/store'
+import { BUDDY_ANIMAL, useBuddyName } from '../hare/buddy'
 import { LockedKeyError, NoKeyError, askAssistant, rememberError } from './ask'
 import type { AssistantAction } from './guide'
 
@@ -73,7 +74,8 @@ export function AssistantSheet() {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const list = useRef<HTMLDivElement>(null)
-  const name = t('hare.name')
+  const name = useBuddyName()
+  const skin = usePrefs((s) => s.chibiSkin)
 
   // say hello when the chat opens
   useEffect(() => {
@@ -101,7 +103,7 @@ export function AssistantSheet() {
     try {
       const r = await askAssistant(
         history.map((m) => ({ role: m.role, text: m.text })),
-        { name, lang: i18n.language, rates },
+        { name, animal: BUDDY_ANIMAL[skin], lang: i18n.language, rates },
       )
       push({ role: 'model', text: r.reply, action: r.action === 'none' ? undefined : r.action })
       useHare.getState().react(r.reaction, 4000)

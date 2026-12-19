@@ -66,7 +66,7 @@ async function keyAndModel(): Promise<{ key: string; model: string }> {
 async function ask<T>(system: string, text: string, attach?: Part[]): Promise<T> {
   const { key, model } = await keyAndModel()
   const req = (m: string) =>
-    askJson<T>({ key, model: m, system, history: [{ role: 'user', text }], attach })
+    askJson<T>({ key, model: m, system, history: [{ role: 'user', text }], attach, fast: 'parse' })
   try {
     return await req(model)
   } catch (e) {
