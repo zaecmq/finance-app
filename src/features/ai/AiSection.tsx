@@ -43,6 +43,8 @@ export function AiSection() {
   const speed = useSetting('ai.speed')
   const fastModel = useSetting('ai.fastModel')
   const [timings, setTimings] = useState(readTimings)
+  // the list shows (and changes) the model of the mode picked above
+  const shownModel = speed === 'fast' ? (fastModel ?? model) : model
   const share = useSetting('ai.shareNumbers')
   const hasKey = !!secrets['ai.gemini']
   const [key, setKey] = useState('')
@@ -59,9 +61,10 @@ export function AiSection() {
         const list = await listModels(k)
         if (!alive) return
         setModels(list)
-        // the light model for the fast mode, if there is a newer one or none yet
+        // the light model for the fast mode: if none yet or the saved one is gone
         const lite = pickLite(list)
-        if (lite && lite !== (await getSetting('ai.fastModel')))
+        const cur = await getSetting('ai.fastModel')
+        if (lite && (!cur || !list.some((m) => m.id === cur)))
           await setSetting('ai.fastModel', lite)
       } catch {
         /* offline — the saved model is still used */
@@ -209,20 +212,22 @@ export function AiSection() {
                 ]}
               />
               <span className="text-xs text-muted">
-                {speed === 'fast'
-                  ? t('ai.speedFastHint', { model: fastModel ?? '—' })
-                  : t('ai.speedSmartHint')}
+                {speed === 'fast' ? t('ai.speedFastHint') : t('ai.speedSmartHint')}
               </span>
             </div>
             <label className="flex flex-col gap-1.5 text-sm">
-              <span className="text-muted">{t('ai.model')}</span>
+              <span className="text-muted">
+                {t(speed === 'fast' ? 'ai.modelFast' : 'ai.modelSmart')}
+              </span>
               <select
-                value={model ?? ''}
-                onChange={(e) => void setSetting('ai.model', e.target.value)}
+                value={shownModel ?? ''}
+                onChange={(e) =>
+                  void setSetting(speed === 'fast' ? 'ai.fastModel' : 'ai.model', e.target.value)
+                }
                 className="min-h-11 w-full rounded-xl bg-surface-2/80 px-3 ring-1 ring-line outline-none focus:ring-2 focus:ring-accent-soft"
               >
-                {model && !models.some((m) => m.id === model) && (
-                  <option value={model}>{model}</option>
+                {shownModel && !models.some((m) => m.id === shownModel) && (
+                  <option value={shownModel}>{shownModel}</option>
                 )}
                 {models.map((m) => (
                   <option key={m.id} value={m.id}>

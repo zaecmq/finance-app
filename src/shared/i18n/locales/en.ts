@@ -1244,6 +1244,8 @@ const en: Messages = {
     disconnected: 'The AI key was removed from this device',
     ready: 'AI connected',
     model: 'Model',
+    modelFast: 'Model for “Fast”',
+    modelSmart: 'Model for “Smarter”',
     disconnect: 'Remove the key',
     share: 'The assistant sees my sums',
     shareHint:
@@ -1262,8 +1264,8 @@ const en: Messages = {
     speedFast: 'Fast',
     speedSmart: 'Smarter',
     speedFastHint:
-      'A light model ({{model}}) — answers several times sooner; enough for phrases and receipts.',
-    speedSmartHint: 'The model below — slower, but better for hard questions in the chat.',
+      'A light model — answers several times sooner; enough for phrases and receipts. You can pick another below.',
+    speedSmartHint: 'Slower, but better for hard questions in the chat.',
     timings: 'Latest AI answers',
     tries: 'tries: {{n}}',
     err_other: 'The AI could not answer — try again',
