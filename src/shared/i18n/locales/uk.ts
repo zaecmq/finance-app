@@ -1507,6 +1507,9 @@ const uk = {
     err_other: 'TonAPI не відповів — спробуй пізніше',
   },
   wallets: {
+    disconnect: 'Відключити',
+    disconnectTitle: 'Відключити «{{name}}»?',
+    disconnected: 'Гаманець відключено',
     networks: 'Мережі',
     title: 'Гаманці',
     hint: 'MetaMask, Tron, Bitcoin, Solana — за адресою',

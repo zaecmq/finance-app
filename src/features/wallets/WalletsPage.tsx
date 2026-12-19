@@ -19,6 +19,7 @@ import { isTonAddress, shortAddress } from '../ton/api'
 import { CHAIN_META, detectChain, EVM_NETS, type ChainKind } from './chains'
 import { WalletError } from './net'
 import { addAddressWallet, addressWallets, syncAddressWallet, useWalletSync } from './sync'
+import { DisconnectButton } from './DisconnectButton'
 
 /** the message for a wallet error */
 export function walletErrorText(t: TFunction, e: unknown): string {
@@ -135,6 +136,7 @@ export function WalletsPage() {
                 >
                   <RefreshCw size={16} className={running[w.id] ? 'animate-spin' : ''} />
                 </button>
+                <DisconnectButton wallet={w} />
               </GlassCard>
             ))}
           </section>

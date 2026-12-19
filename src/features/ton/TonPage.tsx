@@ -16,6 +16,7 @@ import { toast } from '../../shared/ui/Toast'
 import { saveSecret } from '../security/secrets'
 import { isTonAddress, shortAddress, TON_COLOR, TonError } from './api'
 import { addTonWallet, syncTon, tonHoldings, useTonSync } from './sync'
+import { DisconnectButton } from '../wallets/DisconnectButton'
 
 /** the message for a TON error */
 export const tonErrorText = (t: TFunction, e: unknown) =>
@@ -103,6 +104,7 @@ export function TonPage() {
                 >
                   <RefreshCw size={16} className={running[w.id] ? 'animate-spin' : ''} />
                 </button>
+                <DisconnectButton wallet={w} />
               </GlassCard>
             ))}
           </section>

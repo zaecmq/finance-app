@@ -1512,6 +1512,9 @@ const ru: Messages = {
     err_other: 'TonAPI не ответил — попробуй позже',
   },
   wallets: {
+    disconnect: 'Отключить',
+    disconnectTitle: 'Отключить «{{name}}»?',
+    disconnected: 'Кошелёк отключён',
     networks: 'Сети',
     title: 'Кошельки',
     hint: 'MetaMask, Tron, Bitcoin, Solana — по адресу',

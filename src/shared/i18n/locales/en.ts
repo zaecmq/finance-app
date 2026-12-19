@@ -1514,6 +1514,9 @@ const en: Messages = {
     err_other: 'TonAPI didn’t answer — try later',
   },
   wallets: {
+    disconnect: 'Disconnect',
+    disconnectTitle: 'Disconnect “{{name}}”?',
+    disconnected: 'Wallet disconnected',
     networks: 'Networks',
     title: 'Wallets',
     hint: 'MetaMask, Tron, Bitcoin, Solana — by address',
